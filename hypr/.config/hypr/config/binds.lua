@@ -90,4 +90,4 @@ hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("sh -c 'grim - | wl-copy'"))
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("hyprpicker -a -n"))
 
 -- Reload Quickshell quickly while customizing
-hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("sh -c 'pkill quickshell; quickshell &'"))
+hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("sh -c 'quickshell kill; quickshell -d'"))
