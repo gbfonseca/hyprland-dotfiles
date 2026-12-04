@@ -1,3 +1,4 @@
 singleton Theme 1.0 Theme.qml
 Bar 1.0 Bar.qml
 Launcher 1.0 Launcher.qml
+ThemePicker 1.0 ThemePicker.qml

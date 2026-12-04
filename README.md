@@ -38,6 +38,7 @@ stow -D hypr quickshell fuzzel
 | --- | --- |
 | `Super + Enter` | Terminal (`kitty`) |
 | `Super + Space` | App Launcher Quickshell (`quickshell ipc call launcher toggle`) |
+| `Super + Shift + T` | Seletor de temas ao vivo (`quickshell ipc call theme toggle`) |
 | `Super + Q` | Fechar janela |
 | `Super + F` / `Super + M` | Fullscreen / Maximizar |
 | `Super + V` | Alternar floating |

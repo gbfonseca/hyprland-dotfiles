@@ -9,6 +9,7 @@ PanelWindow {
     id: barWindow
 
     required property var launcherController
+    required property var themePickerController
     readonly property var hyprMonitor: Hyprland.monitorFor(screen)
 
     WlrLayershell.namespace: "quickshell:bar"
@@ -28,6 +29,7 @@ PanelWindow {
     implicitWidth: Theme.barWidth
     color: "transparent"
     exclusionMode: ExclusionMode.Normal
+    exclusiveZone: Theme.barWidth
 
     Rectangle {
         id: barBg
@@ -107,7 +109,7 @@ PanelWindow {
                 parentWindow: barWindow
             }
 
-            // Bottom: Unified Status Pill (Network + Audio)
+            // Bottom: Unified Status Pill (Theme + Network + Audio)
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 implicitWidth: Theme.innerWidth
@@ -119,6 +121,49 @@ PanelWindow {
                     id: statusCol
                     anchors.centerIn: parent
                     spacing: 8
+
+                    Item {
+                        Layout.alignment: Qt.AlignHCenter
+                        implicitWidth: 26
+                        implicitHeight: 24
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 8
+                            color: themeBtnMouse.containsMouse
+                                ? Theme.surfaceHi
+                                : (barWindow.themePickerController && barWindow.themePickerController.isOpen ? Theme.surface : "transparent")
+
+                            Behavior on color { ColorAnimation { duration: 120 } }
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "󰏘"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.iconSize
+                            color: Theme.purple
+                        }
+
+                        MouseArea {
+                            id: themeBtnMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (barWindow.themePickerController) {
+                                    barWindow.themePickerController.toggle();
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.alignment: Qt.AlignHCenter
+                        width: 16
+                        height: 1
+                        color: Theme.border
+                    }
 
                     Network {
                         Layout.alignment: Qt.AlignHCenter

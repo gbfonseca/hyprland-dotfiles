@@ -9,6 +9,18 @@ ShellRoot {
         id: launcher
     }
 
+    ThemePicker {
+        id: themePicker
+        onOpened: launcher.close()
+    }
+
+    Connections {
+        target: launcher
+        function onIsOpenChanged() {
+            if (launcher.isOpen) themePicker.close();
+        }
+    }
+
     IpcHandler {
         target: "launcher"
 
@@ -25,6 +37,34 @@ ShellRoot {
         }
     }
 
+    IpcHandler {
+        target: "theme"
+
+        function toggle(): void {
+            themePicker.toggle();
+        }
+
+        function open(): void {
+            themePicker.open();
+        }
+
+        function close(): void {
+            themePicker.close();
+        }
+
+        function set(id: string): void {
+            Theme.setTheme(id);
+        }
+
+        function next(): void {
+            Theme.nextTheme();
+        }
+
+        function current(): string {
+            return Theme.currentId;
+        }
+    }
+
     Variants {
         model: Quickshell.screens
 
@@ -32,6 +72,7 @@ ShellRoot {
             required property var modelData
             screen: modelData
             launcherController: launcher
+            themePickerController: themePicker
         }
     }
 }
