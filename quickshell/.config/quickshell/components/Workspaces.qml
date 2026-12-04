@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import Quickshell.Hyprland
 import ".."
 
-Rectangle {
+Item {
     id: root
 
     required property var monitor
@@ -22,10 +22,8 @@ Rectangle {
         return list;
     }
 
-    implicitWidth: Theme.innerWidth
-    implicitHeight: wsCol.implicitHeight + 12
-    radius: Theme.pillRadius
-    color: Theme.bgAlt
+    implicitWidth: wsRow.implicitWidth
+    implicitHeight: wsRow.implicitHeight
 
     MouseArea {
         anchors.fill: parent
@@ -39,10 +37,9 @@ Rectangle {
         }
     }
 
-    ColumnLayout {
-        id: wsCol
-        anchors.centerIn: parent
-        spacing: 6
+    RowLayout {
+        id: wsRow
+        spacing: 5
 
         Repeater {
             model: root.monitorWorkspaces
@@ -54,15 +51,14 @@ Rectangle {
                 readonly property bool isActive: modelData.active
                 readonly property bool isHovered: hoverArea.containsMouse
 
-                Layout.alignment: Qt.AlignHCenter
-                implicitWidth: 22
-                implicitHeight: isActive ? 32 : 20
+                implicitWidth: isActive ? 30 : 22
+                implicitHeight: 22
                 radius: 11
                 color: isActive
                     ? Theme.blue
                     : (isHovered ? Theme.surfaceHi : Theme.surface)
 
-                Behavior on implicitHeight {
+                Behavior on implicitWidth {
                     NumberAnimation { duration: 180; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
                 }
 

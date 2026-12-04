@@ -91,11 +91,11 @@ hl.window_rule({
     no_focus = true,
 })
 
--- Quickshell bar, launcher & theme-picker blur
+-- Quickshell bar, launcher, theme-picker & settings blur
 hl.layer_rule({
     name = "quickshell-layers",
     match = {
-        namespace = "^quickshell:(bar|launcher|theme-picker)$",
+        namespace = "^quickshell:(bar|launcher|theme-picker|settings)$",
     },
     blur         = true,
     ignore_alpha = 0.2,

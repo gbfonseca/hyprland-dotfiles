@@ -89,8 +89,10 @@ hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("sh -c 'grim - | wl-copy'"))
 -- Color picker
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("hyprpicker -a -n"))
 
--- Theme picker (Quickshell)
+-- Theme picker & Settings UI (Quickshell)
 hl.bind(mainMod .. " + SHIFT + T", hl.dsp.exec_cmd("quickshell ipc call theme toggle"))
+hl.bind(mainMod .. " + I",         hl.dsp.exec_cmd("quickshell ipc call settings toggle"))
+hl.bind(mainMod .. " + comma",     hl.dsp.exec_cmd("quickshell ipc call settings toggle"))
 
 -- Reload Quickshell quickly while customizing
 hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("sh -c 'quickshell kill; sleep 0.2; quickshell -d'"))

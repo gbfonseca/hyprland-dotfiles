@@ -9,8 +9,11 @@ Scope {
     id: root
 
     property bool isOpen: false
+    property real openProgress: 0.0
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     property string query: ""
+
+    signal opened()
 
     function resolveFocusedScreen() {
         const focused = Hyprland.focusedMonitor;
@@ -29,12 +32,18 @@ Scope {
         query = "";
         searchInput.text = "";
         appList.currentIndex = 0;
+        opened();
         isOpen = true;
+        closeAnim.stop();
+        openAnim.restart();
         focusTimer.restart();
     }
 
     function close() {
+        if (!isOpen) return;
         isOpen = false;
+        openAnim.stop();
+        closeAnim.restart();
     }
 
     function toggle() {
@@ -53,6 +62,24 @@ Scope {
             app.execute();
             close();
         }
+    }
+
+    NumberAnimation {
+        id: openAnim
+        target: root
+        property: "openProgress"
+        to: 1.0
+        duration: 300
+        easing.type: Easing.OutExpo
+    }
+
+    NumberAnimation {
+        id: closeAnim
+        target: root
+        property: "openProgress"
+        to: 0.0
+        duration: 180
+        easing.type: Easing.InCubic
     }
 
     readonly property var filteredApps: {
@@ -103,7 +130,7 @@ Scope {
     PanelWindow {
         id: overlay
         screen: root.targetScreen
-        visible: root.isOpen
+        visible: root.isOpen || root.openProgress > 0.001
 
         WlrLayershell.namespace: "quickshell:launcher"
         WlrLayershell.layer: WlrLayer.Overlay
@@ -119,15 +146,11 @@ Scope {
 
         color: "transparent"
 
-        // Dim backdrop — click anywhere outside the drawer to close
+        // Dim backdrop — fades cleanly with openProgress
         Rectangle {
             anchors.fill: parent
             color: "#6616161e"
-            opacity: root.isOpen ? 1 : 0
-
-            Behavior on opacity {
-                NumberAnimation { duration: 160 }
-            }
+            opacity: root.openProgress
 
             MouseArea {
                 anchors.fill: parent
@@ -138,8 +161,11 @@ Scope {
         // Caelestia-style bottom-centered morphing drawer
         Rectangle {
             id: drawer
-            width: 540
-            height: Math.min(480, Math.max(124, root.filteredApps.length * 54 + 84))
+            readonly property int rowHeight: Config.launcherShowDescriptions ? 52 : 42
+            readonly property int visibleRows: Math.min(Config.launcherMaxRows, Math.max(1, root.filteredApps.length))
+
+            width: Config.launcherWidth
+            height: visibleRows * (rowHeight + 4) + 78
 
             anchors {
                 bottom: parent.bottom
@@ -153,11 +179,25 @@ Scope {
             border.width: 1
             clip: true
 
-            Behavior on height {
-                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+            opacity: Math.min(1.0, root.openProgress * 1.45)
+            scale: 0.93 + 0.07 * root.openProgress
+            transformOrigin: Item.Bottom
+
+            transform: Translate {
+                y: (1.0 - root.openProgress) * 90
             }
 
-            // Swallow clicks inside the drawer so they don't hit the backdrop
+            Behavior on height {
+                NumberAnimation { duration: 240; easing.type: Easing.OutExpo }
+            }
+
+            Behavior on width {
+                NumberAnimation { duration: 220; easing.type: Easing.OutExpo }
+            }
+
+            Behavior on color { ColorAnimation { duration: 160 } }
+            Behavior on border.color { ColorAnimation { duration: 160 } }
+
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.AllButtons
@@ -168,7 +208,7 @@ Scope {
                 anchors.margins: 12
                 spacing: 10
 
-                // Application results list (grows upward above search bar)
+                // Application results list with Caelestia sliding highlight
                 ListView {
                     id: appList
                     Layout.fillWidth: true
@@ -179,11 +219,33 @@ Scope {
                     boundsBehavior: Flickable.StopAtBounds
                     model: root.filteredApps
 
+                    highlightFollowsCurrentItem: true
+                    highlightMoveDuration: 190
+                    highlightMoveVelocity: -1
+
+                    highlight: Rectangle {
+                        visible: root.filteredApps.length > 0
+                        radius: 12
+                        color: Theme.surface
+
+                        Rectangle {
+                            anchors {
+                                left: parent.left
+                                leftMargin: 4
+                                verticalCenter: parent.verticalCenter
+                            }
+                            width: 3
+                            height: parent.height * 0.48
+                            radius: 2
+                            color: Theme.blue
+                        }
+                    }
+
                     onModelChanged: {
                         currentIndex = 0;
                     }
 
-                    delegate: Rectangle {
+                    delegate: Item {
                         id: rowItem
                         required property var modelData
                         required property int index
@@ -195,31 +257,14 @@ Scope {
                             : ""
 
                         width: appList.width
-                        height: 50
-                        radius: 12
-                        color: isCurrent
-                            ? Theme.surface
-                            : (isHovered ? Theme.bgAlt : "transparent")
+                        height: drawer.rowHeight
 
-                        Behavior on color {
-                            ColorAnimation { duration: 100 }
-                        }
-
-                        // Left Tokyo Night accent pill on selected item
                         Rectangle {
-                            anchors {
-                                left: parent.left
-                                leftMargin: 4
-                                verticalCenter: parent.verticalCenter
-                            }
-                            width: 3
-                            height: rowItem.isCurrent ? 24 : 0
-                            radius: 2
-                            color: Theme.blue
+                            anchors.fill: parent
+                            radius: 12
+                            color: (!rowItem.isCurrent && rowItem.isHovered) ? Theme.bgAlt : "transparent"
 
-                            Behavior on height {
-                                NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
-                            }
+                            Behavior on color { ColorAnimation { duration: 100 } }
                         }
 
                         RowLayout {
@@ -228,17 +273,21 @@ Scope {
                             anchors.rightMargin: 14
                             spacing: 12
 
-                            // App icon
                             Item {
-                                Layout.preferredWidth: 30
-                                Layout.preferredHeight: 30
+                                Layout.preferredWidth: 28
+                                Layout.preferredHeight: 28
 
                                 IconImage {
                                     anchors.centerIn: parent
-                                    width: 28
-                                    height: 28
+                                    width: 26
+                                    height: 26
                                     visible: rowItem.iconSource.length > 0
                                     source: rowItem.iconSource
+                                    scale: rowItem.isCurrent ? 1.08 : 1.0
+
+                                    Behavior on scale {
+                                        NumberAnimation { duration: 160; easing.type: Easing.OutBack }
+                                    }
                                 }
 
                                 Text {
@@ -246,12 +295,11 @@ Scope {
                                     visible: rowItem.iconSource.length === 0
                                     text: "󰣆"
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 22
+                                    font.pixelSize: 20
                                     color: Theme.blue
                                 }
                             }
 
-                            // Name + description
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 1
@@ -264,11 +312,13 @@ Scope {
                                     font.bold: rowItem.isCurrent
                                     color: rowItem.isCurrent ? Theme.fg : Theme.fgMuted
                                     elide: Text.ElideRight
+
+                                    Behavior on color { ColorAnimation { duration: 120 } }
                                 }
 
                                 Text {
                                     Layout.fillWidth: true
-                                    visible: text.length > 0
+                                    visible: Config.launcherShowDescriptions && text.length > 0
                                     text: rowItem.modelData
                                         ? (rowItem.modelData.comment || rowItem.modelData.genericName || "")
                                         : ""
@@ -293,7 +343,6 @@ Scope {
                         }
                     }
 
-                    // Empty state
                     Text {
                         anchors.centerIn: parent
                         visible: root.filteredApps.length === 0
@@ -313,9 +362,7 @@ Scope {
                     border.color: searchInput.activeFocus ? Theme.blue : Theme.border
                     border.width: 1
 
-                    Behavior on border.color {
-                        ColorAnimation { duration: 140 }
-                    }
+                    Behavior on border.color { ColorAnimation { duration: 140 } }
 
                     RowLayout {
                         anchors.fill: parent
@@ -383,7 +430,6 @@ Scope {
                             }
                         }
 
-                        // Result count badge
                         Rectangle {
                             implicitWidth: countText.implicitWidth + 12
                             implicitHeight: 22

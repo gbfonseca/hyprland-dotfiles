@@ -1,52 +1,35 @@
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import ".."
 
 Rectangle {
     id: root
 
-    property bool showDate: false
-
     SystemClock {
         id: clock
-        precision: SystemClock.Minutes
+        precision: Config.clockShowSeconds ? SystemClock.Seconds : SystemClock.Minutes
     }
 
-    implicitWidth: Theme.innerWidth
-    implicitHeight: col.implicitHeight + 12
-    radius: Theme.pillRadius
-    color: mouseArea.containsMouse ? Theme.surfaceHi : Theme.bgAlt
+    implicitWidth: clockText.implicitWidth + 12
+    implicitHeight: 24
+    radius: 8
+    color: mouseArea.containsMouse ? Theme.surface : "transparent"
 
-    Behavior on color {
-        ColorAnimation { duration: 140 }
-    }
+    Behavior on color { ColorAnimation { duration: 120 } }
 
-    ColumnLayout {
-        id: col
+    Text {
+        id: clockText
         anchors.centerIn: parent
-        spacing: 1
-
-        Text {
-            Layout.alignment: Qt.AlignHCenter
-            font.family: Theme.fontFamily
-            font.pixelSize: 13
-            font.bold: true
-            color: Theme.blue
-            text: root.showDate
-                ? Qt.formatDateTime(clock.date, "dd")
-                : Qt.formatDateTime(clock.date, "HH")
-        }
-
-        Text {
-            Layout.alignment: Qt.AlignHCenter
-            font.family: Theme.fontFamily
-            font.pixelSize: 12
-            font.bold: true
-            color: Theme.fg
-            text: root.showDate
-                ? Qt.formatDateTime(clock.date, "MM")
-                : Qt.formatDateTime(clock.date, "mm")
+        font.family: Theme.fontFamily
+        font.pixelSize: 12
+        font.bold: true
+        color: Theme.fg
+        text: {
+            const timeFmt = Config.clockShowSeconds ? "HH:mm:ss" : "HH:mm";
+            if (Config.clockShowDate) {
+                return Qt.formatDateTime(clock.date, "ddd, dd MMM · " + timeFmt);
+            }
+            return Qt.formatDateTime(clock.date, timeFmt);
         }
     }
 
@@ -55,6 +38,9 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.showDate = !root.showDate
+        onClicked: {
+            Config.clockShowSeconds = !Config.clockShowSeconds;
+            Config.scheduleSave();
+        }
     }
 }

@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import Quickshell.Services.Pipewire
 import ".."
 
-Item {
+Rectangle {
     id: root
 
     readonly property var sink: Pipewire.defaultAudioSink
@@ -15,28 +15,21 @@ Item {
         objects: root.sink ? [root.sink] : []
     }
 
-    implicitWidth: 26
-    implicitHeight: col.implicitHeight + 4
+    implicitWidth: contentRow.implicitWidth + 14
+    implicitHeight: 26
+    radius: 8
+    color: mouseArea.containsMouse ? Theme.surfaceHi : Theme.bgAlt
 
-    Rectangle {
-        anchors.fill: parent
-        radius: 8
-        color: mouseArea.containsMouse ? Theme.surfaceHi : "transparent"
+    Behavior on color { ColorAnimation { duration: 120 } }
 
-        Behavior on color {
-            ColorAnimation { duration: 120 }
-        }
-    }
-
-    ColumnLayout {
-        id: col
+    RowLayout {
+        id: contentRow
         anchors.centerIn: parent
-        spacing: 2
+        spacing: 5
 
         Text {
-            Layout.alignment: Qt.AlignHCenter
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.iconSize
+            font.pixelSize: 14
             color: root.muted ? Theme.red : Theme.blue
             text: {
                 if (root.muted || root.volumePct === 0) return "󰝟";
@@ -47,12 +40,11 @@ Item {
         }
 
         Text {
-            Layout.alignment: Qt.AlignHCenter
             font.family: Theme.fontFamily
-            font.pixelSize: 9
+            font.pixelSize: 11
             font.bold: true
-            color: root.muted ? Theme.fgDim : Theme.fgMuted
-            text: root.hasAudio ? (root.muted ? "--" : root.volumePct) : "--"
+            color: root.muted ? Theme.fgDim : Theme.fg
+            text: root.hasAudio ? (root.muted ? "Mute" : root.volumePct + "%") : "--"
         }
     }
 

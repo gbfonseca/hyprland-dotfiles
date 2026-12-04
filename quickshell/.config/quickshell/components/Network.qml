@@ -1,74 +1,90 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell.Io
 import ".."
 
-Item {
+Rectangle {
     id: root
 
     property string connType: "offline"
+    property string connLabel: "Offline"
 
     Process {
         id: nmProc
-        command: ["nmcli", "-t", "-f", "TYPE,STATE", "device"]
+        command: ["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device"]
         running: true
 
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = text.trim().split("\n");
                 let foundType = "offline";
+                let foundLabel = "Offline";
 
                 for (let i = 0; i < lines.length; i++) {
                     const parts = lines[i].split(":");
-                    if (parts.length < 2) continue;
+                    if (parts.length < 3) continue;
                     const devType = parts[0];
                     const state = parts[1];
+                    const name = parts.slice(2).join(":");
 
                     if (state === "connected") {
                         if (devType === "ethernet") {
                             foundType = "ethernet";
+                            foundLabel = "ETH";
                             break;
                         } else if (devType === "wifi") {
                             foundType = "wifi";
+                            foundLabel = name || "Wi-Fi";
                         }
                     }
                 }
 
                 root.connType = foundType;
+                root.connLabel = foundLabel;
             }
         }
     }
 
     Timer {
         interval: 5000
-        running: true
+        running: root.visible
         repeat: true
         onTriggered: {
             if (!nmProc.running) nmProc.running = true;
         }
     }
 
-    implicitWidth: 26
-    implicitHeight: 24
+    implicitWidth: contentRow.implicitWidth + 14
+    implicitHeight: 26
+    radius: 8
+    color: mouseArea.containsMouse ? Theme.surfaceHi : Theme.bgAlt
 
-    Rectangle {
-        anchors.fill: parent
-        radius: 8
-        color: mouseArea.containsMouse ? Theme.surfaceHi : "transparent"
+    Behavior on color { ColorAnimation { duration: 120 } }
 
-        Behavior on color {
-            ColorAnimation { duration: 120 }
-        }
-    }
-
-    Text {
+    RowLayout {
+        id: contentRow
         anchors.centerIn: parent
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.iconSize
-        color: root.connType === "offline" ? Theme.red : Theme.cyan
-        text: {
-            if (root.connType === "ethernet") return "󰈀";
-            if (root.connType === "wifi") return "󰤨";
-            return "󰤭";
+        spacing: 5
+
+        Text {
+            font.family: Theme.fontFamily
+            font.pixelSize: 14
+            color: root.connType === "offline" ? Theme.red : Theme.cyan
+            text: {
+                if (root.connType === "ethernet") return "󰈀";
+                if (root.connType === "wifi") return "󰤨";
+                return "󰤭";
+            }
+        }
+
+        Text {
+            font.family: Theme.fontFamily
+            font.pixelSize: 11
+            font.bold: true
+            color: root.connType === "offline" ? Theme.fgDim : Theme.fg
+            text: root.connLabel
+            elide: Text.ElideRight
+            Layout.maximumWidth: 96
         }
     }
 

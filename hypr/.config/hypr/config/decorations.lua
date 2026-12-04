@@ -1,10 +1,31 @@
--- Look & Feel (Tokyo Night)
+-- Look & Feel (Synced with Quickshell Theme & Settings UI)
+
+local ui = {
+    gaps_in            = 4,
+    gaps_out           = 8,
+    border_size        = 2,
+    rounding           = 10,
+    blur_enabled       = true,
+    blur_passes        = 2,
+    inactive_opacity   = 0.96,
+    animations_enabled = true,
+}
+
+local home = os.getenv("HOME")
+if home then
+    local ok, loaded = pcall(dofile, home .. "/.local/state/dotfiles-theme/hypr-settings.lua")
+    if ok and type(loaded) == "table" then
+        for k, v in pairs(loaded) do
+            ui[k] = v
+        end
+    end
+end
 
 hl.config({
     general = {
-        gaps_in                 = 4,
-        gaps_out                = 8,
-        border_size             = 2,
+        gaps_in                 = ui.gaps_in,
+        gaps_out                = ui.gaps_out,
+        border_size             = ui.border_size,
         extend_border_grab_area = 10,
         resize_on_border        = true,
         col = {
@@ -32,16 +53,19 @@ hl.config({
         },
     },
     decoration = {
-        rounding           = 8,
+        rounding           = ui.rounding,
         dim_special        = 0.3,
         active_opacity     = 1.0,
-        inactive_opacity   = 0.96,
+        inactive_opacity   = ui.inactive_opacity,
         fullscreen_opacity = 1.0,
         blur = {
-            enabled = true,
+            enabled = ui.blur_enabled,
             size    = 5,
-            passes  = 2,
+            passes  = ui.blur_passes,
             special = true,
         },
+    },
+    animations = {
+        enabled = ui.animations_enabled,
     },
 })

@@ -10,66 +10,92 @@ PanelWindow {
 
     required property var launcherController
     required property var themePickerController
+    required property var settingsController
     readonly property var hyprMonitor: Hyprland.monitorFor(screen)
 
     WlrLayershell.namespace: "quickshell:bar"
 
     anchors {
         top: true
-        bottom: true
         left: true
+        right: true
     }
 
     margins {
-        top: Theme.barMargin
-        bottom: Theme.barMargin
-        left: Theme.barMargin
+        top: Config.barFloating ? 6 : 0
+        left: Config.barFloating ? 8 : 0
+        right: Config.barFloating ? 8 : 0
     }
 
-    implicitWidth: Theme.barWidth
+    implicitHeight: Config.barHeight
     color: "transparent"
     exclusionMode: ExclusionMode.Normal
-    exclusiveZone: Theme.barWidth
+    exclusiveZone: Config.barHeight
 
+    readonly property color pillBg: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Config.barOpacity)
+    readonly property int groupRadius: Config.barFloating ? Config.barRadius : 0
+
+    // Optional full-width background when barFloating is disabled (flush top edge mode)
     Rectangle {
-        id: barBg
+        visible: !Config.barFloating
         anchors.fill: parent
-        radius: Theme.barRadius
-        color: Theme.bgAlpha
-        border.color: Theme.border
-        border.width: 1
+        color: barWindow.pillBg
 
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.topMargin: 8
-            anchors.bottomMargin: 8
-            spacing: 10
+        Behavior on color { ColorAnimation { duration: 160 } }
 
-            // Top: OS / Launcher trigger button
+        Rectangle {
+            anchors {
+                left: parent.left
+                right: parent.right
+                bottom: parent.bottom
+            }
+            height: 1
+            color: Theme.border
+        }
+    }
+
+    // --- LEFT GROUP: Launcher button + Active Window ---
+    Rectangle {
+        id: leftGroup
+        anchors {
+            left: parent.left
+            leftMargin: Config.barFloating ? 0 : 8
+            verticalCenter: parent.verticalCenter
+        }
+        height: Config.barFloating ? parent.height : parent.height - 6
+        width: leftRow.implicitWidth + 14
+        radius: Config.barFloating ? barWindow.groupRadius : Math.min(10, Config.barRadius)
+        color: Config.barFloating ? barWindow.pillBg : "transparent"
+        border.color: Config.barFloating ? Theme.border : "transparent"
+        border.width: Config.barFloating ? 1 : 0
+
+        Behavior on color { ColorAnimation { duration: 160 } }
+        Behavior on border.color { ColorAnimation { duration: 160 } }
+
+        RowLayout {
+            id: leftRow
+            anchors.centerIn: parent
+            spacing: 8
+
+            // OS / App Launcher pill button
             Rectangle {
-                id: osBtn
-                Layout.alignment: Qt.AlignHCenter
-                implicitWidth: Theme.innerWidth
-                implicitHeight: Theme.innerWidth
-                radius: Theme.innerWidth / 2
+                implicitWidth: 28
+                implicitHeight: 26
+                radius: Math.max(6, Math.min(10, Config.barRadius - 2))
                 color: osMouse.containsMouse
                     ? Theme.blue
                     : (barWindow.launcherController && barWindow.launcherController.isOpen ? Theme.surfaceHi : Theme.bgAlt)
 
-                Behavior on color {
-                    ColorAnimation { duration: 150 }
-                }
+                Behavior on color { ColorAnimation { duration: 140 } }
 
                 Text {
                     anchors.centerIn: parent
                     text: "󰣇"
                     font.family: Theme.fontFamily
-                    font.pixelSize: 18
+                    font.pixelSize: 16
                     color: osMouse.containsMouse ? Theme.bgDark : Theme.blue
 
-                    Behavior on color {
-                        ColorAnimation { duration: 150 }
-                    }
+                    Behavior on color { ColorAnimation { duration: 140 } }
                 }
 
                 MouseArea {
@@ -85,106 +111,170 @@ PanelWindow {
                 }
             }
 
-            // Top: Vertical Caelestia-style Workspaces capsule
-            Workspaces {
-                Layout.alignment: Qt.AlignHCenter
-                monitor: barWindow.hyprMonitor
-            }
-
-            // Flexible spacer
-            Item { Layout.fillHeight: true }
-
-            // Center: Active Window indicator (subtle icon pill)
-            ActiveWindow {
-                Layout.alignment: Qt.AlignHCenter
-                monitor: barWindow.hyprMonitor
-            }
-
-            // Flexible spacer
-            Item { Layout.fillHeight: true }
-
-            // Bottom: Vertical System Tray capsule
-            Tray {
-                Layout.alignment: Qt.AlignHCenter
-                parentWindow: barWindow
-            }
-
-            // Bottom: Unified Status Pill (Theme + Network + Audio)
             Rectangle {
-                Layout.alignment: Qt.AlignHCenter
-                implicitWidth: Theme.innerWidth
-                implicitHeight: statusCol.implicitHeight + 12
-                radius: Theme.pillRadius
-                color: Theme.bgAlt
+                visible: Config.showActiveWindow && activeWin.hasWindow
+                width: 1
+                height: 14
+                color: Theme.border
+            }
 
-                ColumnLayout {
-                    id: statusCol
+            ActiveWindow {
+                id: activeWin
+                visible: Config.showActiveWindow && hasWindow
+                monitor: barWindow.hyprMonitor
+            }
+        }
+    }
+
+    // --- CENTER GROUP (end-4 hub): Resources + Workspaces + Clock ---
+    Rectangle {
+        id: centerGroup
+        anchors.centerIn: parent
+        height: Config.barFloating ? parent.height : parent.height - 6
+        width: centerRow.implicitWidth + 18
+        radius: Config.barFloating ? barWindow.groupRadius : Math.min(10, Config.barRadius)
+        color: Config.barFloating ? barWindow.pillBg : Theme.bgAlt
+        border.color: Config.barFloating ? Theme.border : "transparent"
+        border.width: Config.barFloating ? 1 : 0
+
+        Behavior on color { ColorAnimation { duration: 160 } }
+        Behavior on border.color { ColorAnimation { duration: 160 } }
+
+        RowLayout {
+            id: centerRow
+            anchors.centerIn: parent
+            spacing: 10
+
+            Resources {
+                visible: Config.showResources
+            }
+
+            Rectangle {
+                visible: Config.showResources
+                width: 1
+                height: 14
+                color: Theme.border
+            }
+
+            Workspaces {
+                monitor: barWindow.hyprMonitor
+            }
+
+            Rectangle {
+                width: 1
+                height: 14
+                color: Theme.border
+            }
+
+            Clock {}
+        }
+    }
+
+    // --- RIGHT GROUP: Tray + Network + Audio + Theme + Settings ---
+    Rectangle {
+        id: rightGroup
+        anchors {
+            right: parent.right
+            rightMargin: Config.barFloating ? 0 : 8
+            verticalCenter: parent.verticalCenter
+        }
+        height: Config.barFloating ? parent.height : parent.height - 6
+        width: rightRow.implicitWidth + 14
+        radius: Config.barFloating ? barWindow.groupRadius : Math.min(10, Config.barRadius)
+        color: Config.barFloating ? barWindow.pillBg : "transparent"
+        border.color: Config.barFloating ? Theme.border : "transparent"
+        border.width: Config.barFloating ? 1 : 0
+
+        Behavior on color { ColorAnimation { duration: 160 } }
+        Behavior on border.color { ColorAnimation { duration: 160 } }
+
+        RowLayout {
+            id: rightRow
+            anchors.centerIn: parent
+            spacing: 6
+
+            Tray {
+                id: trayModule
+                parentWindow: barWindow
+                enabledByConfig: Config.showTray
+            }
+
+            Network {
+                visible: Config.showNetwork
+            }
+
+            Audio {
+                visible: Config.showAudio
+            }
+
+            Rectangle {
+                width: 1
+                height: 14
+                color: Theme.border
+            }
+
+            // Quick Theme Switcher button
+            Rectangle {
+                implicitWidth: 26
+                implicitHeight: 26
+                radius: Math.max(6, Math.min(10, Config.barRadius - 3))
+                color: themeMouse.containsMouse
+                    ? Theme.surfaceHi
+                    : (barWindow.themePickerController && barWindow.themePickerController.isOpen ? Theme.surface : "transparent")
+
+                Behavior on color { ColorAnimation { duration: 120 } }
+
+                Text {
                     anchors.centerIn: parent
-                    spacing: 8
+                    text: "󰏘"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 15
+                    color: Theme.purple
+                }
 
-                    Item {
-                        Layout.alignment: Qt.AlignHCenter
-                        implicitWidth: 26
-                        implicitHeight: 24
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 8
-                            color: themeBtnMouse.containsMouse
-                                ? Theme.surfaceHi
-                                : (barWindow.themePickerController && barWindow.themePickerController.isOpen ? Theme.surface : "transparent")
-
-                            Behavior on color { ColorAnimation { duration: 120 } }
+                MouseArea {
+                    id: themeMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (barWindow.themePickerController) {
+                            barWindow.themePickerController.toggle();
                         }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "󰏘"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.iconSize
-                            color: Theme.purple
-                        }
-
-                        MouseArea {
-                            id: themeBtnMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (barWindow.themePickerController) {
-                                    barWindow.themePickerController.toggle();
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.alignment: Qt.AlignHCenter
-                        width: 16
-                        height: 1
-                        color: Theme.border
-                    }
-
-                    Network {
-                        Layout.alignment: Qt.AlignHCenter
-                    }
-
-                    Rectangle {
-                        Layout.alignment: Qt.AlignHCenter
-                        width: 16
-                        height: 1
-                        color: Theme.border
-                    }
-
-                    Audio {
-                        Layout.alignment: Qt.AlignHCenter
                     }
                 }
             }
 
-            // Bottom: Stacked vertical clock (HH / mm)
-            Clock {
-                Layout.alignment: Qt.AlignHCenter
+            // Settings UI gear button
+            Rectangle {
+                implicitWidth: 26
+                implicitHeight: 26
+                radius: Math.max(6, Math.min(10, Config.barRadius - 3))
+                color: settingsMouse.containsMouse
+                    ? Theme.surfaceHi
+                    : (barWindow.settingsController && barWindow.settingsController.isOpen ? Theme.surface : "transparent")
+
+                Behavior on color { ColorAnimation { duration: 120 } }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "󰒓"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 15
+                    color: Theme.blue
+                }
+
+                MouseArea {
+                    id: settingsMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (barWindow.settingsController) {
+                            barWindow.settingsController.toggle();
+                        }
+                    }
+                }
             }
         }
     }

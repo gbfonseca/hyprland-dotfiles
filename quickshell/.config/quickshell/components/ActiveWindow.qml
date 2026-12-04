@@ -1,19 +1,25 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Widgets
 import ".."
 
-Rectangle {
+Item {
     id: root
 
     required property var monitor
 
     readonly property var activeTop: ToplevelManager.activeToplevel
     readonly property bool isFocusedMonitor: monitor ? monitor.focused : true
+    readonly property string windowTitle: (isFocusedMonitor && activeTop && activeTop.title)
+        ? activeTop.title
+        : ""
     readonly property string appId: (isFocusedMonitor && activeTop && activeTop.appId)
         ? activeTop.appId
         : ""
+    readonly property bool hasWindow: windowTitle.length > 0 || appId.length > 0
+
     readonly property string iconSource: {
         if (!appId) return "";
         const entry = DesktopEntries.heuristicLookup(appId);
@@ -23,26 +29,29 @@ Rectangle {
         return Quickshell.iconPath(appId, true);
     }
 
-    visible: appId.length > 0
-    implicitWidth: Theme.innerWidth
-    implicitHeight: Theme.innerWidth
-    radius: Theme.pillRadius
-    color: Theme.bgAlt
+    implicitWidth: row.implicitWidth
+    implicitHeight: 24
 
-    IconImage {
-        anchors.centerIn: parent
-        width: 20
-        height: 20
-        visible: root.iconSource.length > 0
-        source: root.iconSource
-    }
+    RowLayout {
+        id: row
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 7
 
-    Text {
-        anchors.centerIn: parent
-        visible: root.iconSource.length === 0
-        text: "󰖯"
-        font.family: Theme.fontFamily
-        font.pixelSize: 15
-        color: Theme.purple
+        IconImage {
+            Layout.preferredWidth: 16
+            Layout.preferredHeight: 16
+            visible: root.iconSource.length > 0
+            source: root.iconSource
+        }
+
+        Text {
+            text: root.windowTitle || root.appId
+            elide: Text.ElideRight
+            Layout.maximumWidth: 260
+            font.family: Theme.fontFamily
+            font.pixelSize: 12
+            font.bold: true
+            color: Theme.fg
+        }
     }
 }
