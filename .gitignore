@@ -1,0 +1,11 @@
+# OS / Editor
+.DS_Store
+*.swp
+*.swo
+*~
+.vscode/
+
+# Local / machine-specific overrides (if added later)
+*.local.lua
+*.local.qml
+*.bak

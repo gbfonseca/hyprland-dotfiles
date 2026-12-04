@@ -1,0 +1,102 @@
+-- Window & Layer Rules (Minimal & Essential)
+
+-- Keep size of floating windows
+hl.window_rule({ match = { float = true }, persistent_size = true })
+
+-- Picture-in-Picture
+hl.window_rule({
+    match             = { title = "^([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture)(.*)$" },
+    float             = true,
+    keep_aspect_ratio = true,
+    size              = { "max(monitor_w, monitor_h)*0.25", "min(monitor_w, monitor_h)*0.25" },
+    pin               = true,
+})
+
+-- Gaming (Steam / Gamescope)
+local gamingApps      = "^(steam_app.*|gamescope)$"
+local gamingWorkspace = "name:gaming"
+
+hl.window_rule({ match = { content = "game" }, workspace = gamingWorkspace })
+hl.window_rule({ match = { xdg_tag = "^(.*game.*)$" }, workspace = gamingWorkspace, fullscreen_state = 2, content = "game", sync_fullscreen = true })
+hl.window_rule({ match = { class = gamingApps }, workspace = gamingWorkspace })
+hl.window_rule({ match = { class = "^(steam)$", title = "^(Friends List)$" }, float = true })
+hl.window_rule({ match = { class = "^(steam)$", title = "^(Launching\\.{3})$" }, float = true, center = true, workspace = gamingWorkspace })
+hl.window_rule({
+    match = {
+        class         = gamingApps,
+        title         = "^(.+)$",
+        initial_title = "negative:^(.*\\\\home\\\\.*)$",
+    },
+    content          = "game",
+    decorate         = false,
+    fullscreen_state = 2,
+    size             = { "monitor_w", "monitor_h" },
+    sync_fullscreen  = true,
+})
+hl.window_rule({
+    match = {
+        class         = "^(steam_app.*)$",
+        initial_title = "^$",
+    },
+    center           = true,
+    float            = true,
+    fullscreen       = false,
+    fullscreen_state = 0,
+    workspace        = gamingWorkspace,
+})
+
+-- Utility Windows
+local floatApps = {
+    { class = "^(qt[56]ct|nwg-look)$" },
+    { class = "^(org\\.pulseaudio\\.pavucontrol|blueman-manager|nm-connection-editor)$" },
+    { class = "^(hyprland-share-picker)$" },
+    { class = "^(.*[Cc]alc.*)$" },
+    { title = "^(Winetricks.*|Protontricks.*)$" },
+}
+for _, m in ipairs(floatApps) do
+    hl.window_rule({ match = m, float = true })
+end
+
+-- Common File / Auth Modals
+local modalMatches = {
+    { title = "^(Open|Authentication Required|Add Folder to Workspace|Choose Files|Save As|Confirm to replace files|File Operation Progress)$" },
+    { initial_title = "^(Open File)$" },
+    { class = "^([Xx]dg-desktop-portal-gtk)$" },
+    { title = "^(File Upload|Choose wallpaper)(.*)$" },
+    { class = "^(.*dialog.*)$" },
+    { title = "^(.*dialog.*)$" },
+}
+for _, m in ipairs(modalMatches) do
+    hl.window_rule({ match = m, float = true })
+end
+
+-- Prevent apps from forcing maximize state
+hl.window_rule({
+    name           = "suppress-maximize-events",
+    match          = { class = ".*" },
+    suppress_event = "maximize",
+})
+
+-- Fix empty XWayland drag windows stealing focus
+hl.window_rule({
+    name = "fix-xwayland-drags",
+    match = {
+        class      = "^$",
+        title      = "^$",
+        xwayland   = true,
+        float      = true,
+        fullscreen = false,
+        pin        = false,
+    },
+    no_focus = true,
+})
+
+-- Quickshell bar blur
+hl.layer_rule({
+    name = "quickshell-bar",
+    match = {
+        namespace = "^quickshell:bar$",
+    },
+    blur         = true,
+    ignore_alpha = 0.2,
+})
