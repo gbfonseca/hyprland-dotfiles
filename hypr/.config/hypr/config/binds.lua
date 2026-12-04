@@ -60,7 +60,7 @@ hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special" })
 --------------
 
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(launchPrefix .. TERMINAL))
-hl.bind(mainMod .. " + Space",  hl.dsp.exec_cmd(launchPrefix .. LAUNCHER))
+hl.bind(mainMod .. " + Space",  hl.dsp.exec_cmd("quickshell ipc call launcher toggle"))
 hl.bind(mainMod .. " + E",      hl.dsp.exec_cmd(launchPrefix .. FILE_MANAGER))
 hl.bind(mainMod .. " + W",      hl.dsp.exec_cmd(launchPrefix .. BROWSER))
 
@@ -90,4 +90,4 @@ hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("sh -c 'grim - | wl-copy'"))
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("hyprpicker -a -n"))
 
 -- Reload Quickshell quickly while customizing
-hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("sh -c 'quickshell kill; quickshell -d'"))
+hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("sh -c 'quickshell kill; sleep 0.2; quickshell -d'"))

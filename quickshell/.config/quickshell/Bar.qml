@@ -8,23 +8,24 @@ import "components"
 PanelWindow {
     id: barWindow
 
+    required property var launcherController
     readonly property var hyprMonitor: Hyprland.monitorFor(screen)
 
     WlrLayershell.namespace: "quickshell:bar"
 
     anchors {
         top: true
+        bottom: true
         left: true
-        right: true
     }
 
     margins {
-        top: Theme.barMarginTop
-        left: Theme.barMarginX
-        right: Theme.barMarginX
+        top: Theme.barMargin
+        bottom: Theme.barMargin
+        left: Theme.barMargin
     }
 
-    implicitHeight: Theme.barHeight
+    implicitWidth: Theme.barWidth
     color: "transparent"
     exclusionMode: ExclusionMode.Normal
 
@@ -36,56 +37,110 @@ PanelWindow {
         border.color: Theme.border
         border.width: 1
 
-        // Left section: Workspaces + Active Window
-        RowLayout {
-            id: leftRow
-            anchors {
-                left: parent.left
-                leftMargin: 8
-                verticalCenter: parent.verticalCenter
-            }
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.topMargin: 8
+            anchors.bottomMargin: 8
             spacing: 10
 
-            Workspaces {
-                monitor: barWindow.hyprMonitor
-            }
-
+            // Top: OS / Launcher trigger button
             Rectangle {
-                visible: activeWin.hasTitle
-                width: 1
-                height: 14
-                color: Theme.border
-                Layout.alignment: Qt.AlignVCenter
+                id: osBtn
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: Theme.innerWidth
+                implicitHeight: Theme.innerWidth
+                radius: Theme.innerWidth / 2
+                color: osMouse.containsMouse
+                    ? Theme.blue
+                    : (barWindow.launcherController && barWindow.launcherController.isOpen ? Theme.surfaceHi : Theme.bgAlt)
+
+                Behavior on color {
+                    ColorAnimation { duration: 150 }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "󰣇"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 18
+                    color: osMouse.containsMouse ? Theme.bgDark : Theme.blue
+
+                    Behavior on color {
+                        ColorAnimation { duration: 150 }
+                    }
+                }
+
+                MouseArea {
+                    id: osMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (barWindow.launcherController) {
+                            barWindow.launcherController.toggle();
+                        }
+                    }
+                }
             }
 
-            ActiveWindow {
-                id: activeWin
+            // Top: Vertical Caelestia-style Workspaces capsule
+            Workspaces {
+                Layout.alignment: Qt.AlignHCenter
                 monitor: barWindow.hyprMonitor
             }
-        }
 
-        // Center section: Clock (truly centered regardless of side widths)
-        Clock {
-            anchors.centerIn: parent
-        }
+            // Flexible spacer
+            Item { Layout.fillHeight: true }
 
-        // Right section: Systray + Network + Audio
-        RowLayout {
-            id: rightRow
-            anchors {
-                right: parent.right
-                rightMargin: 8
-                verticalCenter: parent.verticalCenter
+            // Center: Active Window indicator (subtle icon pill)
+            ActiveWindow {
+                Layout.alignment: Qt.AlignHCenter
+                monitor: barWindow.hyprMonitor
             }
-            spacing: 8
 
+            // Flexible spacer
+            Item { Layout.fillHeight: true }
+
+            // Bottom: Vertical System Tray capsule
             Tray {
+                Layout.alignment: Qt.AlignHCenter
                 parentWindow: barWindow
             }
 
-            Network {}
+            // Bottom: Unified Status Pill (Network + Audio)
+            Rectangle {
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: Theme.innerWidth
+                implicitHeight: statusCol.implicitHeight + 12
+                radius: Theme.pillRadius
+                color: Theme.bgAlt
 
-            Audio {}
+                ColumnLayout {
+                    id: statusCol
+                    anchors.centerIn: parent
+                    spacing: 8
+
+                    Network {
+                        Layout.alignment: Qt.AlignHCenter
+                    }
+
+                    Rectangle {
+                        Layout.alignment: Qt.AlignHCenter
+                        width: 16
+                        height: 1
+                        color: Theme.border
+                    }
+
+                    Audio {
+                        Layout.alignment: Qt.AlignHCenter
+                    }
+                }
+            }
+
+            // Bottom: Stacked vertical clock (HH / mm)
+            Clock {
+                Layout.alignment: Qt.AlignHCenter
+            }
         }
     }
 }

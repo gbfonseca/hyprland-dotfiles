@@ -1,31 +1,48 @@
 import QtQuick
+import Quickshell
 import Quickshell.Wayland
+import Quickshell.Widgets
 import ".."
 
-Item {
+Rectangle {
     id: root
 
     required property var monitor
 
     readonly property var activeTop: ToplevelManager.activeToplevel
     readonly property bool isFocusedMonitor: monitor ? monitor.focused : true
-    readonly property string windowTitle: (isFocusedMonitor && activeTop && activeTop.title)
-        ? activeTop.title
+    readonly property string appId: (isFocusedMonitor && activeTop && activeTop.appId)
+        ? activeTop.appId
         : ""
-    readonly property bool hasTitle: windowTitle.length > 0
+    readonly property string iconSource: {
+        if (!appId) return "";
+        const entry = DesktopEntries.heuristicLookup(appId);
+        if (entry && entry.icon) {
+            return Quickshell.iconPath(entry.icon, true);
+        }
+        return Quickshell.iconPath(appId, true);
+    }
 
-    visible: hasTitle
-    implicitWidth: Math.min(titleText.implicitWidth, 320)
-    implicitHeight: titleText.implicitHeight
+    visible: appId.length > 0
+    implicitWidth: Theme.innerWidth
+    implicitHeight: Theme.innerWidth
+    radius: Theme.pillRadius
+    color: Theme.bgAlt
+
+    IconImage {
+        anchors.centerIn: parent
+        width: 20
+        height: 20
+        visible: root.iconSource.length > 0
+        source: root.iconSource
+    }
 
     Text {
-        id: titleText
-        anchors.verticalCenter: parent.verticalCenter
-        width: parent.implicitWidth
-        text: root.windowTitle
-        elide: Text.ElideRight
+        anchors.centerIn: parent
+        visible: root.iconSource.length === 0
+        text: "󰖯"
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSize - 1
-        color: Theme.fgMuted
+        font.pixelSize: 15
+        color: Theme.purple
     }
 }

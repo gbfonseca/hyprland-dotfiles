@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import Quickshell.Services.Pipewire
 import ".."
 
-Rectangle {
+Item {
     id: root
 
     readonly property var sink: Pipewire.defaultAudioSink
@@ -15,21 +15,26 @@ Rectangle {
         objects: root.sink ? [root.sink] : []
     }
 
-    implicitWidth: contentRow.implicitWidth + 16
-    implicitHeight: 24
-    radius: Theme.pillRadius
-    color: mouseArea.containsMouse ? Theme.border : Theme.surface
+    implicitWidth: 26
+    implicitHeight: col.implicitHeight + 4
 
-    Behavior on color {
-        ColorAnimation { duration: 120 }
+    Rectangle {
+        anchors.fill: parent
+        radius: 8
+        color: mouseArea.containsMouse ? Theme.surfaceHi : "transparent"
+
+        Behavior on color {
+            ColorAnimation { duration: 120 }
+        }
     }
 
-    RowLayout {
-        id: contentRow
+    ColumnLayout {
+        id: col
         anchors.centerIn: parent
-        spacing: 6
+        spacing: 2
 
         Text {
+            Layout.alignment: Qt.AlignHCenter
             font.family: Theme.fontFamily
             font.pixelSize: Theme.iconSize
             color: root.muted ? Theme.red : Theme.blue
@@ -42,10 +47,12 @@ Rectangle {
         }
 
         Text {
+            Layout.alignment: Qt.AlignHCenter
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSize - 1
-            color: root.muted ? Theme.fgDim : Theme.fg
-            text: root.hasAudio ? (root.muted ? "Mute" : root.volumePct + "%") : "--"
+            font.pixelSize: 9
+            font.bold: true
+            color: root.muted ? Theme.fgDim : Theme.fgMuted
+            text: root.hasAudio ? (root.muted ? "--" : root.volumePct) : "--"
         }
     }
 

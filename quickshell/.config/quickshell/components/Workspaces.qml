@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import Quickshell.Hyprland
 import ".."
 
-Item {
+Rectangle {
     id: root
 
     required property var monitor
@@ -22,8 +22,10 @@ Item {
         return list;
     }
 
-    implicitWidth: wsRow.implicitWidth
-    implicitHeight: wsRow.implicitHeight
+    implicitWidth: Theme.innerWidth
+    implicitHeight: wsCol.implicitHeight + 12
+    radius: Theme.pillRadius
+    color: Theme.bgAlt
 
     MouseArea {
         anchors.fill: parent
@@ -37,9 +39,10 @@ Item {
         }
     }
 
-    RowLayout {
-        id: wsRow
-        spacing: 5
+    ColumnLayout {
+        id: wsCol
+        anchors.centerIn: parent
+        spacing: 6
 
         Repeater {
             model: root.monitorWorkspaces
@@ -51,26 +54,27 @@ Item {
                 readonly property bool isActive: modelData.active
                 readonly property bool isHovered: hoverArea.containsMouse
 
-                implicitWidth: isActive ? 28 : 22
-                implicitHeight: 22
-                radius: Theme.pillRadius
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: 22
+                implicitHeight: isActive ? 32 : 20
+                radius: 11
                 color: isActive
                     ? Theme.blue
-                    : (isHovered ? Theme.border : Theme.surface)
+                    : (isHovered ? Theme.surfaceHi : Theme.surface)
 
-                Behavior on implicitWidth {
-                    NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+                Behavior on implicitHeight {
+                    NumberAnimation { duration: 180; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
                 }
 
                 Behavior on color {
-                    ColorAnimation { duration: 120 }
+                    ColorAnimation { duration: 140 }
                 }
 
                 Text {
                     anchors.centerIn: parent
                     text: pill.modelData.id
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize - 1
+                    font.pixelSize: 11
                     font.bold: pill.isActive
                     color: pill.isActive ? Theme.bgDark : Theme.fgMuted
                 }

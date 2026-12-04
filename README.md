@@ -7,8 +7,8 @@ Configuração minimalista e modular para **Hyprland (Lua API — v0.57+)** e **
 ```text
 dotfiles/
 ├── hypr/        # ~/.config/hypr/ (Hyprland Lua modular, tema Tokyo Night)
-├── quickshell/  # ~/.config/quickshell/ (barra enxuta multi-monitor em QML)
-└── fuzzel/      # ~/.config/fuzzel/ (app launcher minimalista Tokyo Night)
+├── quickshell/  # ~/.config/quickshell/ (barra vertical + app launcher estilo Caelestia em QML)
+└── fuzzel/      # ~/.config/fuzzel/ (launcher alternativo opcional em Tokyo Night)
 ```
 
 ## Dependências
@@ -37,7 +37,7 @@ stow -D hypr quickshell fuzzel
 | Atalho | Ação |
 | --- | --- |
 | `Super + Enter` | Terminal (`kitty`) |
-| `Super + Space` | App Launcher (`fuzzel`) |
+| `Super + Space` | App Launcher Quickshell (`quickshell ipc call launcher toggle`) |
 | `Super + Q` | Fechar janela |
 | `Super + F` / `Super + M` | Fullscreen / Maximizar |
 | `Super + V` | Alternar floating |

@@ -10,15 +10,15 @@ Rectangle {
     required property var parentWindow
 
     visible: SystemTray.items.values.length > 0
-    implicitWidth: trayRow.implicitWidth + 12
-    implicitHeight: 24
+    implicitWidth: Theme.innerWidth
+    implicitHeight: trayCol.implicitHeight + 12
     radius: Theme.pillRadius
-    color: Theme.surface
+    color: Theme.bgAlt
 
-    RowLayout {
-        id: trayRow
+    ColumnLayout {
+        id: trayCol
         anchors.centerIn: parent
-        spacing: 6
+        spacing: 8
 
         Repeater {
             model: SystemTray.items
@@ -27,8 +27,9 @@ Rectangle {
                 id: trayItem
                 required property SystemTrayItem modelData
 
-                implicitWidth: 18
-                implicitHeight: 18
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: 20
+                implicitHeight: 20
 
                 Image {
                     anchors.centerIn: parent
@@ -47,11 +48,11 @@ Rectangle {
                     onClicked: (mouse) => {
                         const openMenu = () => {
                             if (!trayItem.modelData.hasMenu) return;
-                            const pos = trayItem.mapToItem(null, 0, trayItem.height);
+                            const pos = trayItem.mapToItem(null, 0, 0);
                             trayMenu.menu = trayItem.modelData.menu;
                             trayMenu.anchor.window = root.parentWindow;
-                            trayMenu.anchor.rect.x = pos.x;
-                            trayMenu.anchor.rect.y = root.parentWindow.height + 4;
+                            trayMenu.anchor.rect.x = root.parentWindow.width + 6;
+                            trayMenu.anchor.rect.y = pos.y;
                             trayMenu.open();
                         };
 

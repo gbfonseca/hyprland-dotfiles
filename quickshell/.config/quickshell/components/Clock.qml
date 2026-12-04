@@ -1,36 +1,53 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import ".."
 
 Rectangle {
     id: root
 
-    property bool showDetails: false
+    property bool showDate: false
 
     SystemClock {
         id: clock
-        precision: root.showDetails ? SystemClock.Seconds : SystemClock.Minutes
+        precision: SystemClock.Minutes
     }
 
-    implicitWidth: clockText.implicitWidth + 16
-    implicitHeight: 24
+    implicitWidth: Theme.innerWidth
+    implicitHeight: col.implicitHeight + 12
     radius: Theme.pillRadius
-    color: mouseArea.containsMouse ? Theme.surface : "transparent"
+    color: mouseArea.containsMouse ? Theme.surfaceHi : Theme.bgAlt
 
     Behavior on color {
-        ColorAnimation { duration: 120 }
+        ColorAnimation { duration: 140 }
     }
 
-    Text {
-        id: clockText
+    ColumnLayout {
+        id: col
         anchors.centerIn: parent
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSize
-        font.bold: true
-        color: Theme.fg
-        text: root.showDetails
-            ? Qt.formatDateTime(clock.date, "ddd, dd MMM · HH:mm:ss")
-            : Qt.formatDateTime(clock.date, "dd MMM · HH:mm")
+        spacing: 1
+
+        Text {
+            Layout.alignment: Qt.AlignHCenter
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+            font.bold: true
+            color: Theme.blue
+            text: root.showDate
+                ? Qt.formatDateTime(clock.date, "dd")
+                : Qt.formatDateTime(clock.date, "HH")
+        }
+
+        Text {
+            Layout.alignment: Qt.AlignHCenter
+            font.family: Theme.fontFamily
+            font.pixelSize: 12
+            font.bold: true
+            color: Theme.fg
+            text: root.showDate
+                ? Qt.formatDateTime(clock.date, "MM")
+                : Qt.formatDateTime(clock.date, "mm")
+        }
     }
 
     MouseArea {
@@ -38,6 +55,6 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.showDetails = !root.showDetails
+        onClicked: root.showDate = !root.showDate
     }
 }
