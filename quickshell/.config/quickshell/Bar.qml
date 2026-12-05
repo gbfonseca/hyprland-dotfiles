@@ -13,6 +13,7 @@ PanelWindow {
     required property var settingsController
     required property var notificationsController
     required property var powerMenuController
+    required property var rightSidebarController
     readonly property var hyprMonitor: Hyprland.monitorFor(screen)
 
     WlrLayershell.namespace: "quickshell:bar"
@@ -168,7 +169,9 @@ PanelWindow {
                 color: Theme.border
             }
 
-            Clock {}
+            Clock {
+                rightSidebarController: barWindow.rightSidebarController
+            }
         }
     }
 
@@ -215,14 +218,14 @@ PanelWindow {
                 color: Theme.border
             }
 
-            // Notification Center bell button
+            // Notification Center / Right Sidebar bell button
             Rectangle {
                 implicitWidth: notifRow.implicitWidth + 12
                 implicitHeight: 26
                 radius: Math.max(6, Math.min(10, Config.barRadius - 3))
                 color: notifMouse.containsMouse
                     ? Theme.surfaceHi
-                    : (barWindow.notificationsController && barWindow.notificationsController.centerOpen ? Theme.surface : "transparent")
+                    : (barWindow.rightSidebarController && barWindow.rightSidebarController.isOpen ? Theme.surface : "transparent")
 
                 Behavior on color { ColorAnimation { duration: 120 } }
 
@@ -257,11 +260,10 @@ PanelWindow {
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onClicked: (mouse) => {
-                        if (!barWindow.notificationsController) return;
                         if (mouse.button === Qt.RightButton) {
-                            barWindow.notificationsController.toggleDnd();
-                        } else {
-                            barWindow.notificationsController.toggleCenter();
+                            if (barWindow.notificationsController) barWindow.notificationsController.toggleDnd();
+                        } else if (barWindow.rightSidebarController) {
+                            barWindow.rightSidebarController.toggle();
                         }
                     }
                 }

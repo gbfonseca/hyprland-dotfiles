@@ -95,7 +95,7 @@ hl.window_rule({
 hl.layer_rule({
     name = "quickshell-layers",
     match = {
-        namespace = "^quickshell:(bar|launcher|theme-picker|settings|notifications|osd|powermenu)$",
+        namespace = "^quickshell:(bar|launcher|theme-picker|settings|notifications|osd|powermenu|sidebar)$",
     },
     blur         = true,
     ignore_alpha = 0.2,

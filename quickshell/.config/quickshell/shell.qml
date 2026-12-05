@@ -10,7 +10,7 @@ ShellRoot {
         onOpened: {
             themePicker.close();
             settings.close();
-            notifications.closeCenter();
+            rightSidebar.close();
             powerMenu.close();
         }
     }
@@ -20,7 +20,7 @@ ShellRoot {
         onOpened: {
             launcher.close();
             settings.close();
-            notifications.closeCenter();
+            rightSidebar.close();
             powerMenu.close();
         }
     }
@@ -30,14 +30,21 @@ ShellRoot {
         onOpened: {
             launcher.close();
             themePicker.close();
-            notifications.closeCenter();
+            rightSidebar.close();
             powerMenu.close();
         }
     }
 
     Notifications {
         id: notifications
-        onCenterOpened: {
+    }
+
+    RightSidebar {
+        id: rightSidebar
+        notificationsController: notifications
+        settingsController: settings
+        powerMenuController: powerMenu
+        onOpened: {
             launcher.close();
             themePicker.close();
             settings.close();
@@ -51,7 +58,7 @@ ShellRoot {
             launcher.close();
             themePicker.close();
             settings.close();
-            notifications.closeCenter();
+            rightSidebar.close();
         }
     }
 
@@ -87,10 +94,20 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "sidebar"
+        function toggle(): void { rightSidebar.toggle(); }
+        function open(): void { rightSidebar.open(); }
+        function close(): void { rightSidebar.close(); }
+        function calendar(): void { rightSidebar.toggle(0); }
+        function todo(): void { rightSidebar.toggle(1); }
+        function timer(): void { rightSidebar.toggle(2); }
+    }
+
+    IpcHandler {
         target: "notifications"
-        function toggle(): void { notifications.toggleCenter(); }
-        function open(): void { notifications.openCenter(); }
-        function close(): void { notifications.closeCenter(); }
+        function toggle(): void { rightSidebar.toggle(); }
+        function open(): void { rightSidebar.open(); }
+        function close(): void { rightSidebar.close(); }
         function dnd(): void { notifications.toggleDnd(); }
         function clear(): void { notifications.clearAll(); }
     }
@@ -136,6 +153,7 @@ ShellRoot {
             settingsController: settings
             notificationsController: notifications
             powerMenuController: powerMenu
+            rightSidebarController: rightSidebar
         }
     }
 }

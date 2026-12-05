@@ -5,6 +5,8 @@ import ".."
 Rectangle {
     id: root
 
+    property var rightSidebarController: null
+
     SystemClock {
         id: clock
         precision: Config.clockShowSeconds ? SystemClock.Seconds : SystemClock.Minutes
@@ -13,7 +15,9 @@ Rectangle {
     implicitWidth: clockText.implicitWidth + 12
     implicitHeight: 24
     radius: 8
-    color: mouseArea.containsMouse ? Theme.surface : "transparent"
+    color: (mouseArea.containsMouse || (rightSidebarController && rightSidebarController.isOpen && rightSidebarController.bottomTab === 0))
+        ? Theme.surface
+        : "transparent"
 
     Behavior on color { ColorAnimation { duration: 120 } }
 
@@ -38,9 +42,14 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: {
-            Config.clockShowSeconds = !Config.clockShowSeconds;
-            Config.scheduleSave();
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: (mouse) => {
+            if (mouse.button === Qt.RightButton) {
+                Config.clockShowSeconds = !Config.clockShowSeconds;
+                Config.scheduleSave();
+            } else if (root.rightSidebarController) {
+                root.rightSidebarController.toggle(0);
+            }
         }
     }
 }
