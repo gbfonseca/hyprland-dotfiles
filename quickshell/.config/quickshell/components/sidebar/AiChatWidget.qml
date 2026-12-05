@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import "../.."
+import "MarkdownRender.js" as Md
 
 ColumnLayout {
     id: root
@@ -88,27 +89,24 @@ ColumnLayout {
         }
     }
 
-    // Parse markdown fenced code blocks into clean segments: [{ isCode, lang, text }]
+    readonly property var themeColors: ({
+        bg: Theme.bg.toString(),
+        bgDark: Theme.bgDark.toString(),
+        surface: Theme.surface.toString(),
+        border: Theme.border.toString(),
+        fg: Theme.fg.toString(),
+        fgMuted: Theme.fgMuted.toString(),
+        fgDim: Theme.fgDim.toString(),
+        blue: Theme.blue.toString(),
+        cyan: Theme.cyan.toString(),
+        purple: Theme.purple.toString(),
+        green: Theme.green.toString(),
+        yellow: Theme.yellow.toString(),
+        red: Theme.red.toString()
+    })
+
     function parseSegments(raw) {
-        const text = raw || "";
-        const segs = [];
-        const re = /```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```/g;
-        let lastIdx = 0;
-        let m;
-        while ((m = re.exec(text)) !== null) {
-            if (m.index > lastIdx) {
-                const plain = text.slice(lastIdx, m.index).trim();
-                if (plain.length > 0) segs.push({ isCode: false, lang: "", text: plain });
-            }
-            segs.push({ isCode: true, lang: m[1] || "code", text: m[2].replace(/\n$/, "") });
-            lastIdx = re.lastIndex;
-        }
-        if (lastIdx < text.length) {
-            const tail = text.slice(lastIdx).trim();
-            if (tail.length > 0) segs.push({ isCode: false, lang: "", text: tail });
-        }
-        if (segs.length === 0) segs.push({ isCode: false, lang: "", text: text });
-        return segs;
+        return Md.parseSegments(raw);
     }
 
     function handleStreamLine(rawLine) {
@@ -611,9 +609,13 @@ ColumnLayout {
                                 id: plainTxt
                                 visible: !segItem.modelData.isCode
                                 width: parent.width
-                                text: segItem.modelData.text
+                                text: bubble.isUser || bubble.isError
+                                    ? segItem.modelData.text
+                                    : Md.renderMarkdown(segItem.modelData.text, root.themeColors)
+                                textFormat: (bubble.isUser || bubble.isError) ? Text.PlainText : Text.RichText
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 11
+                                lineHeight: 1.28
                                 color: bubble.isError ? Theme.red : Theme.fg
                                 wrapMode: Text.Wrap
                             }
@@ -622,11 +624,12 @@ ColumnLayout {
                                 id: codeCard
                                 visible: segItem.modelData.isCode
                                 width: parent.width
-                                implicitHeight: codeCol.implicitHeight + 12
+                                implicitHeight: codeCol.implicitHeight + 14
                                 radius: 10
                                 color: Theme.bgDark
                                 border.color: Theme.border
                                 border.width: 1
+                                clip: true
 
                                 ColumnLayout {
                                     id: codeCol
@@ -634,9 +637,9 @@ ColumnLayout {
                                         left: parent.left
                                         right: parent.right
                                         top: parent.top
-                                        margins: 6
+                                        margins: 7
                                     }
-                                    spacing: 4
+                                    spacing: 5
 
                                     RowLayout {
                                         Layout.fillWidth: true
@@ -668,13 +671,45 @@ ColumnLayout {
                                         }
                                     }
 
-                                    Text {
+                                    Rectangle {
                                         Layout.fillWidth: true
-                                        text: segItem.modelData.text
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: 10
-                                        color: Theme.fg
-                                        wrapMode: Text.WrapAnywhere
+                                        height: 1
+                                        color: Theme.border
+                                        opacity: 0.5
+                                    }
+
+                                    Flickable {
+                                        Layout.fillWidth: true
+                                        implicitHeight: Math.min(260, codeRow.implicitHeight + 4)
+                                        contentWidth: Math.max(width, codeRow.implicitWidth)
+                                        contentHeight: codeRow.implicitHeight
+                                        clip: true
+                                        boundsBehavior: Flickable.StopAtBounds
+
+                                        Row {
+                                            id: codeRow
+                                            spacing: 10
+
+                                            // Line numbers gutter
+                                            Text {
+                                                text: Md.lineNumbersFor(segItem.modelData.text)
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 10
+                                                lineHeight: 1.32
+                                                color: Theme.fgDim
+                                                horizontalAlignment: Text.AlignRight
+                                            }
+
+                                            // Syntax-highlighted code
+                                            Text {
+                                                text: Md.highlightCode(segItem.modelData.text, segItem.modelData.lang, root.themeColors)
+                                                textFormat: Text.RichText
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 10
+                                                lineHeight: 1.32
+                                                color: Theme.fg
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -737,15 +772,93 @@ ColumnLayout {
                             Item { Layout.fillWidth: true }
                         }
 
+                        // Live Markdown + syntax-highlighted streaming segments!
+                        Repeater {
+                            model: root.streamingText.length > 0
+                                ? Md.parseSegments(root.streamingText)
+                                : []
+
+                            delegate: Item {
+                                id: sSeg
+                                required property var modelData
+                                Layout.fillWidth: true
+                                implicitHeight: modelData.isCode ? sCodeCard.implicitHeight : sPlainTxt.implicitHeight
+
+                                Text {
+                                    id: sPlainTxt
+                                    visible: !sSeg.modelData.isCode
+                                    width: parent.width
+                                    text: Md.renderMarkdown(sSeg.modelData.text, root.themeColors)
+                                    textFormat: Text.RichText
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 11
+                                    lineHeight: 1.28
+                                    color: Theme.fg
+                                    wrapMode: Text.Wrap
+                                }
+
+                                Rectangle {
+                                    id: sCodeCard
+                                    visible: sSeg.modelData.isCode
+                                    width: parent.width
+                                    implicitHeight: sCodeCol.implicitHeight + 14
+                                    radius: 10
+                                    color: Theme.bgDark
+                                    border.color: Theme.border
+                                    border.width: 1
+                                    clip: true
+
+                                    ColumnLayout {
+                                        id: sCodeCol
+                                        anchors {
+                                            left: parent.left
+                                            right: parent.right
+                                            top: parent.top
+                                            margins: 7
+                                        }
+                                        spacing: 4
+
+                                        Text {
+                                            text: sSeg.modelData.lang
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 9
+                                            font.bold: true
+                                            color: Theme.cyan
+                                        }
+
+                                        Row {
+                                            spacing: 10
+
+                                            Text {
+                                                text: Md.lineNumbersFor(sSeg.modelData.text)
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 10
+                                                lineHeight: 1.32
+                                                color: Theme.fgDim
+                                                horizontalAlignment: Text.AlignRight
+                                            }
+
+                                            Text {
+                                                text: Md.highlightCode(sSeg.modelData.text, sSeg.modelData.lang, root.themeColors)
+                                                textFormat: Text.RichText
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 10
+                                                lineHeight: 1.32
+                                                color: Theme.fg
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         Text {
                             Layout.fillWidth: true
-                            text: root.streamingText.length > 0
-                                ? (root.streamingText + "▍")
-                                : (root.streamingStatus + "...")
+                            visible: root.streamingText.length === 0
+                            text: root.streamingStatus + "..."
                             font.family: Theme.fontFamily
                             font.pixelSize: 11
-                            color: root.streamingText.length > 0 ? Theme.fg : Theme.fgDim
-                            wrapMode: Text.Wrap
+                            color: Theme.fgDim
                         }
                     }
                 }
