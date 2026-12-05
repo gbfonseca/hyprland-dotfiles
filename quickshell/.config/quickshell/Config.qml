@@ -24,6 +24,8 @@ Scope {
     property bool showAudio: true
     property bool clockShowDate: true
     property bool clockShowSeconds: false
+    property bool showNotifications: true
+    property bool showOsd: true
 
     // --- Launcher settings (Caelestia drawer) ---
     property int launcherWidth: 540
@@ -53,6 +55,8 @@ Scope {
         if (typeof obj.showAudio === "boolean") showAudio = obj.showAudio;
         if (typeof obj.clockShowDate === "boolean") clockShowDate = obj.clockShowDate;
         if (typeof obj.clockShowSeconds === "boolean") clockShowSeconds = obj.clockShowSeconds;
+        if (typeof obj.showNotifications === "boolean") showNotifications = obj.showNotifications;
+        if (typeof obj.showOsd === "boolean") showOsd = obj.showOsd;
 
         if (typeof obj.launcherWidth === "number") launcherWidth = Math.max(440, Math.min(680, Math.round(obj.launcherWidth)));
         if (typeof obj.launcherMaxRows === "number") launcherMaxRows = Math.max(4, Math.min(10, Math.round(obj.launcherMaxRows)));
@@ -81,6 +85,8 @@ Scope {
             showAudio: showAudio,
             clockShowDate: clockShowDate,
             clockShowSeconds: clockShowSeconds,
+            showNotifications: showNotifications,
+            showOsd: showOsd,
             launcherWidth: launcherWidth,
             launcherMaxRows: launcherMaxRows,
             launcherShowDescriptions: launcherShowDescriptions,
@@ -125,6 +131,8 @@ Scope {
             showAudio: true,
             clockShowDate: true,
             clockShowSeconds: false,
+            showNotifications: true,
+            showOsd: true,
             launcherWidth: 540,
             launcherMaxRows: 7,
             launcherShowDescriptions: true,

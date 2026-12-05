@@ -10,6 +10,8 @@ ShellRoot {
         onOpened: {
             themePicker.close();
             settings.close();
+            notifications.closeCenter();
+            powerMenu.close();
         }
     }
 
@@ -18,6 +20,8 @@ ShellRoot {
         onOpened: {
             launcher.close();
             settings.close();
+            notifications.closeCenter();
+            powerMenu.close();
         }
     }
 
@@ -26,12 +30,37 @@ ShellRoot {
         onOpened: {
             launcher.close();
             themePicker.close();
+            notifications.closeCenter();
+            powerMenu.close();
         }
+    }
+
+    Notifications {
+        id: notifications
+        onCenterOpened: {
+            launcher.close();
+            themePicker.close();
+            settings.close();
+            powerMenu.close();
+        }
+    }
+
+    PowerMenu {
+        id: powerMenu
+        onOpened: {
+            launcher.close();
+            themePicker.close();
+            settings.close();
+            notifications.closeCenter();
+        }
+    }
+
+    Osd {
+        id: osd
     }
 
     IpcHandler {
         target: "launcher"
-
         function toggle(): void { launcher.toggle(); }
         function open(): void { launcher.open(); }
         function close(): void { launcher.close(); }
@@ -39,7 +68,6 @@ ShellRoot {
 
     IpcHandler {
         target: "theme"
-
         function toggle(): void { themePicker.toggle(); }
         function open(): void { themePicker.open(); }
         function close(): void { themePicker.close(); }
@@ -50,10 +78,25 @@ ShellRoot {
 
     IpcHandler {
         target: "settings"
-
         function toggle(): void { settings.toggle(); }
         function open(): void { settings.open(); }
         function close(): void { settings.close(); }
+    }
+
+    IpcHandler {
+        target: "notifications"
+        function toggle(): void { notifications.toggleCenter(); }
+        function open(): void { notifications.openCenter(); }
+        function close(): void { notifications.closeCenter(); }
+        function dnd(): void { notifications.toggleDnd(); }
+        function clear(): void { notifications.clearAll(); }
+    }
+
+    IpcHandler {
+        target: "power"
+        function toggle(): void { powerMenu.toggle(); }
+        function open(): void { powerMenu.open(); }
+        function close(): void { powerMenu.close(); }
     }
 
     Variants {
@@ -65,6 +108,8 @@ ShellRoot {
             launcherController: launcher
             themePickerController: themePicker
             settingsController: settings
+            notificationsController: notifications
+            powerMenuController: powerMenu
         }
     }
 }

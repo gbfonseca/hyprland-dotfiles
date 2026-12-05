@@ -4,3 +4,6 @@ Bar 1.0 Bar.qml
 Launcher 1.0 Launcher.qml
 ThemePicker 1.0 ThemePicker.qml
 Settings 1.0 Settings.qml
+Notifications 1.0 Notifications.qml
+Osd 1.0 Osd.qml
+PowerMenu 1.0 PowerMenu.qml

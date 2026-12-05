@@ -691,6 +691,20 @@ Scope {
                                     checked: Config.clockShowSeconds
                                     onToggled: (v) => { Config.clockShowSeconds = v; Config.scheduleSave(); }
                                 }
+
+                                SettingSwitch {
+                                    label: "Popups de notificação"
+                                    sublabel: "Exibir toasts no canto superior direito"
+                                    checked: Config.showNotifications
+                                    onToggled: (v) => { Config.showNotifications = v; Config.scheduleSave(); }
+                                }
+
+                                SettingSwitch {
+                                    label: "OSD flutuante de volume"
+                                    sublabel: "Mostrar indicador ao alterar volume ou mute"
+                                    checked: Config.showOsd
+                                    onToggled: (v) => { Config.showOsd = v; Config.scheduleSave(); }
+                                }
                             }
 
                             // === TAB 2: HYPRLAND ===

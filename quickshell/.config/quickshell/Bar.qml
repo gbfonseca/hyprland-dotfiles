@@ -11,6 +11,8 @@ PanelWindow {
     required property var launcherController
     required property var themePickerController
     required property var settingsController
+    required property var notificationsController
+    required property var powerMenuController
     readonly property var hyprMonitor: Hyprland.monitorFor(screen)
 
     WlrLayershell.namespace: "quickshell:bar"
@@ -213,6 +215,58 @@ PanelWindow {
                 color: Theme.border
             }
 
+            // Notification Center bell button
+            Rectangle {
+                implicitWidth: notifRow.implicitWidth + 12
+                implicitHeight: 26
+                radius: Math.max(6, Math.min(10, Config.barRadius - 3))
+                color: notifMouse.containsMouse
+                    ? Theme.surfaceHi
+                    : (barWindow.notificationsController && barWindow.notificationsController.centerOpen ? Theme.surface : "transparent")
+
+                Behavior on color { ColorAnimation { duration: 120 } }
+
+                RowLayout {
+                    id: notifRow
+                    anchors.centerIn: parent
+                    spacing: 4
+
+                    Text {
+                        text: (barWindow.notificationsController && barWindow.notificationsController.dnd) ? "󰂛" : "󰂚"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 15
+                        color: (barWindow.notificationsController && barWindow.notificationsController.dnd)
+                            ? Theme.yellow
+                            : ((barWindow.notificationsController && barWindow.notificationsController.count > 0) ? Theme.blue : Theme.fgMuted)
+                    }
+
+                    Text {
+                        visible: barWindow.notificationsController && barWindow.notificationsController.count > 0
+                        text: barWindow.notificationsController ? barWindow.notificationsController.count : ""
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 10
+                        font.bold: true
+                        color: Theme.blue
+                    }
+                }
+
+                MouseArea {
+                    id: notifMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onClicked: (mouse) => {
+                        if (!barWindow.notificationsController) return;
+                        if (mouse.button === Qt.RightButton) {
+                            barWindow.notificationsController.toggleDnd();
+                        } else {
+                            barWindow.notificationsController.toggleCenter();
+                        }
+                    }
+                }
+            }
+
             // Quick Theme Switcher button
             Rectangle {
                 implicitWidth: 26
@@ -272,6 +326,38 @@ PanelWindow {
                     onClicked: {
                         if (barWindow.settingsController) {
                             barWindow.settingsController.toggle();
+                        }
+                    }
+                }
+            }
+
+            // Power / Session menu button
+            Rectangle {
+                implicitWidth: 26
+                implicitHeight: 26
+                radius: Math.max(6, Math.min(10, Config.barRadius - 3))
+                color: powerMouse.containsMouse
+                    ? Theme.surfaceHi
+                    : (barWindow.powerMenuController && barWindow.powerMenuController.isOpen ? Theme.surface : "transparent")
+
+                Behavior on color { ColorAnimation { duration: 120 } }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "󰐥"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 15
+                    color: Theme.red
+                }
+
+                MouseArea {
+                    id: powerMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (barWindow.powerMenuController) {
+                            barWindow.powerMenuController.toggle();
                         }
                     }
                 }

@@ -6,15 +6,17 @@ Configuração minimalista e modular para **Hyprland (Lua API — v0.57+)** e **
 
 ```text
 dotfiles/
-├── hypr/        # ~/.config/hypr/ (Hyprland Lua modular, tema Tokyo Night)
-├── quickshell/  # ~/.config/quickshell/ (barra vertical + app launcher estilo Caelestia em QML)
-└── fuzzel/      # ~/.config/fuzzel/ (launcher alternativo opcional em Tokyo Night)
+├── hypr/        # ~/.config/hypr/ (Hyprland Lua modular + hyprlock)
+├── quickshell/  # ~/.config/quickshell/ (barra end-4, launcher Caelestia, notificações, OSD, power menu, settings e multi-temas)
+├── fuzzel/      # ~/.config/fuzzel/ (launcher alternativo opcional)
+└── system/
+    └── greetd/  # Templates para /etc/greetd/ (greetd + regreet em Hyprland)
 ```
 
 ## Dependências
 
 ```bash
-sudo pacman -S quickshell stow fuzzel grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl
+sudo pacman -S quickshell stow hyprlock greetd greetd-regreet grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl
 ```
 
 ## Instalação (GNU Stow)
@@ -40,6 +42,9 @@ stow -D hypr quickshell fuzzel
 | `Super + Space` | App Launcher estilo Caelestia (`quickshell ipc call launcher toggle`) |
 | `Super + I` / `Super + ,` | Interface de Configurações (`quickshell ipc call settings toggle`) |
 | `Super + Shift + T` | Seletor rápido de temas (`quickshell ipc call theme toggle`) |
+| `Super + N` | Central de Notificações (`quickshell ipc call notifications toggle`) |
+| `Super + X` | Menu de Sessão / Energia (`quickshell ipc call power toggle`) |
+| `Super + L` | Bloquear tela (`hyprlock`) |
 | `Super + Q` | Fechar janela |
 | `Super + F` / `Super + M` | Fullscreen / Maximizar |
 | `Super + V` | Alternar floating |
