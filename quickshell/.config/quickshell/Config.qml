@@ -17,13 +17,15 @@ Scope {
     property bool autoThemeFromWallpaper: false
     property string wallpaperScheme: "tonal"   // "tonal" | "vibrant" | "neutral"
 
-    // --- Bar settings (end-4 top bar) ---
+    // --- Bar settings (end-4 / Caelestia variants) ---
+    property string barVariant: "floating"   // "floating" | "unified" | "vertical"
     property bool barFloating: true
     property int barHeight: 38
     property real barOpacity: 0.92
     property int barRadius: 14
     property bool showActiveWindow: true
     property bool showResources: true
+    property bool showMedia: true
     property bool showTray: true
     property bool showNetwork: true
     property bool showAudio: true
@@ -52,12 +54,16 @@ Scope {
         if (typeof obj.wallpaperPath === "string") wallpaperPath = obj.wallpaperPath;
         if (typeof obj.autoThemeFromWallpaper === "boolean") autoThemeFromWallpaper = obj.autoThemeFromWallpaper;
         if (typeof obj.wallpaperScheme === "string") wallpaperScheme = obj.wallpaperScheme;
+        if (typeof obj.barVariant === "string" && (obj.barVariant === "floating" || obj.barVariant === "unified" || obj.barVariant === "vertical")) {
+            barVariant = obj.barVariant;
+        }
         if (typeof obj.barFloating === "boolean") barFloating = obj.barFloating;
         if (typeof obj.barHeight === "number") barHeight = Math.max(30, Math.min(48, Math.round(obj.barHeight)));
         if (typeof obj.barOpacity === "number") barOpacity = Math.max(0.65, Math.min(1.0, obj.barOpacity));
         if (typeof obj.barRadius === "number") barRadius = Math.max(0, Math.min(22, Math.round(obj.barRadius)));
         if (typeof obj.showActiveWindow === "boolean") showActiveWindow = obj.showActiveWindow;
         if (typeof obj.showResources === "boolean") showResources = obj.showResources;
+        if (typeof obj.showMedia === "boolean") showMedia = obj.showMedia;
         if (typeof obj.showTray === "boolean") showTray = obj.showTray;
         if (typeof obj.showNetwork === "boolean") showNetwork = obj.showNetwork;
         if (typeof obj.showAudio === "boolean") showAudio = obj.showAudio;
@@ -85,12 +91,14 @@ Scope {
             wallpaperPath: wallpaperPath,
             autoThemeFromWallpaper: autoThemeFromWallpaper,
             wallpaperScheme: wallpaperScheme,
+            barVariant: barVariant,
             barFloating: barFloating,
             barHeight: barHeight,
             barOpacity: Number(barOpacity.toFixed(2)),
             barRadius: barRadius,
             showActiveWindow: showActiveWindow,
             showResources: showResources,
+            showMedia: showMedia,
             showTray: showTray,
             showNetwork: showNetwork,
             showAudio: showAudio,
@@ -131,12 +139,14 @@ Scope {
 
     function resetDefaults() {
         applyObject({
+            barVariant: "floating",
             barFloating: true,
             barHeight: 38,
             barOpacity: 0.92,
             barRadius: 14,
             showActiveWindow: true,
             showResources: true,
+            showMedia: true,
             showTray: true,
             showNetwork: true,
             showAudio: true,

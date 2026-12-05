@@ -30,6 +30,12 @@ Scope {
         { id: "neutral", label: "Neutro" }
     ]
 
+    readonly property var barVariants: [
+        { id: "floating", icon: "󱂬", label: "Flutuante", desc: "3 grupos no topo" },
+        { id: "unified",  icon: "󰘔", label: "Unificada", desc: "Cheia (end-4)" },
+        { id: "vertical", icon: "󰕮", label: "Vertical",  desc: "Esquerda (Caelestia)" }
+    ]
+
     function fileNameOf(path) {
         if (!path) return "Nenhum";
         const idx = path.lastIndexOf("/");
@@ -1066,20 +1072,84 @@ Scope {
                                 }
                             }
 
-                            // === TAB 2: BARRA (end-4) ===
+                            // === TAB 2: BARRA (end-4 / Caelestia) ===
                             ColumnLayout {
                                 visible: root.activeTab === 2
                                 Layout.fillWidth: true
                                 spacing: 8
 
-                                SettingSwitch {
-                                    label: "Barra flutuante (grupos arredondados)"
-                                    sublabel: "Desative para colar a barra inteira na borda superior"
-                                    checked: Config.barFloating
-                                    onToggled: (v) => { Config.barFloating = v; Config.scheduleSave(); }
+                                // Bar Variant Selector (3 sleek cards!)
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Repeater {
+                                        model: root.barVariants
+
+                                        delegate: Rectangle {
+                                            id: bvCard
+                                            required property var modelData
+                                            readonly property bool isSelected: Config.barVariant === modelData.id
+
+                                            Layout.fillWidth: true
+                                            implicitHeight: 70
+                                            radius: 12
+                                            color: isSelected
+                                                ? Theme.surface
+                                                : (bvMouse.containsMouse ? Theme.bgAlt : Theme.bgDark)
+                                            border.color: isSelected ? Theme.blue : Theme.border
+                                            border.width: isSelected ? 2 : 1
+
+                                            Behavior on color { ColorAnimation { duration: 120 } }
+                                            Behavior on border.color { ColorAnimation { duration: 120 } }
+
+                                            ColumnLayout {
+                                                anchors.centerIn: parent
+                                                spacing: 3
+
+                                                Text {
+                                                    Layout.alignment: Qt.AlignHCenter
+                                                    text: bvCard.modelData.icon
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 18
+                                                    color: bvCard.isSelected ? Theme.blue : Theme.fgDim
+                                                }
+
+                                                Text {
+                                                    Layout.alignment: Qt.AlignHCenter
+                                                    text: bvCard.modelData.label
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 12
+                                                    font.bold: bvCard.isSelected
+                                                    color: Theme.fg
+                                                }
+
+                                                Text {
+                                                    Layout.alignment: Qt.AlignHCenter
+                                                    text: bvCard.modelData.desc
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 9
+                                                    color: Theme.fgDim
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                id: bvMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    Config.barVariant = bvCard.modelData.id;
+                                                    Config.barFloating = (bvCard.modelData.id === "floating");
+                                                    Config.scheduleSave();
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
 
                                 SettingSlider {
+                                    visible: Config.barVariant !== "vertical"
                                     label: "Altura da barra"
                                     value: Config.barHeight
                                     from: 30
@@ -1100,6 +1170,7 @@ Scope {
                                 }
 
                                 SettingSlider {
+                                    visible: Config.barVariant === "floating"
                                     label: "Arredondamento dos grupos"
                                     value: Config.barRadius
                                     from: 0
@@ -1107,6 +1178,13 @@ Scope {
                                     step: 1
                                     suffix: " px"
                                     onMoved: (v) => { Config.barRadius = Math.round(v); Config.scheduleSave(); }
+                                }
+
+                                SettingSwitch {
+                                    label: "Mostrar pílula de Mídia (MPRIS)"
+                                    sublabel: "Clique na pílula abre o Player + Lyrics sincronizadas"
+                                    checked: Config.showMedia
+                                    onToggled: (v) => { Config.showMedia = v; Config.scheduleSave(); }
                                 }
 
                                 SettingSwitch {

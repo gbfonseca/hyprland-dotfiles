@@ -134,7 +134,7 @@ Scope {
                 top: parent.top
                 bottom: parent.bottom
                 right: parent.right
-                topMargin: Config.barHeight + (Config.barFloating ? 14 : 8)
+                topMargin: Config.barVariant === "vertical" ? 10 : (Config.barHeight + (Config.barVariant === "floating" ? 14 : 8))
                 bottomMargin: 10
                 rightMargin: 10
             }

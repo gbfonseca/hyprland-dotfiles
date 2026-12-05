@@ -42,7 +42,8 @@ stow -D hypr quickshell fuzzel
 | `Super + Space` | App Launcher estilo Caelestia (`quickshell ipc call launcher toggle`) |
 | `Super + I` / `Super + ,` | Interface de Configurações (`quickshell ipc call settings toggle`) |
 | `Super + Shift + T` | Seletor rápido de temas (`quickshell ipc call theme toggle`) |
-| `Super + N` | Central de Notificações (`quickshell ipc call notifications toggle`) |
+| `Super + N` | Sidebar Direita (Quick Toggles, Notificações, Calendário, To-Do, Timer) |
+| `Super + Shift + M` | Player de Mídia (MPRIS) + Letras sincronizadas (`lrclib.net`) |
 | `Super + X` | Menu de Sessão / Energia (`quickshell ipc call power toggle`) |
 | `Super + L` | Bloquear tela (`hyprlock`) |
 | `Super + Q` | Fechar janela |

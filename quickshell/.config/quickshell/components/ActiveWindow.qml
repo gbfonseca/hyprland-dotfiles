@@ -9,6 +9,8 @@ Item {
     id: root
 
     required property var monitor
+    property bool twoLine: false
+    property int maxTitleWidth: 260
 
     readonly property var activeTop: ToplevelManager.activeToplevel
     readonly property bool isFocusedMonitor: monitor ? monitor.focused : true
@@ -30,7 +32,7 @@ Item {
     }
 
     implicitWidth: row.implicitWidth
-    implicitHeight: 24
+    implicitHeight: twoLine ? 30 : 24
 
     RowLayout {
         id: row
@@ -38,20 +40,47 @@ Item {
         spacing: 7
 
         IconImage {
-            Layout.preferredWidth: 16
-            Layout.preferredHeight: 16
+            Layout.preferredWidth: root.twoLine ? 18 : 16
+            Layout.preferredHeight: root.twoLine ? 18 : 16
             visible: root.iconSource.length > 0
             source: root.iconSource
         }
 
+        // Single-line mode (floating bar)
         Text {
+            visible: !root.twoLine
             text: root.windowTitle || root.appId
             elide: Text.ElideRight
-            Layout.maximumWidth: 260
+            Layout.maximumWidth: root.maxTitleWidth
             font.family: Theme.fontFamily
             font.pixelSize: 12
             font.bold: true
             color: Theme.fg
+        }
+
+        // Two-line mode (end-4 unified orange bar style: appId top, title bottom)
+        ColumnLayout {
+            visible: root.twoLine
+            spacing: -1
+
+            Text {
+                text: root.appId || "Desktop"
+                elide: Text.ElideRight
+                Layout.maximumWidth: root.maxTitleWidth
+                font.family: Theme.fontFamily
+                font.pixelSize: 9
+                color: Theme.fgDim
+            }
+
+            Text {
+                text: root.windowTitle || root.appId
+                elide: Text.ElideRight
+                Layout.maximumWidth: root.maxTitleWidth
+                font.family: Theme.fontFamily
+                font.pixelSize: 11
+                font.bold: true
+                color: Theme.fg
+            }
         }
     }
 }

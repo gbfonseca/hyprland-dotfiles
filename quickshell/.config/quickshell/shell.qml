@@ -11,6 +11,7 @@ ShellRoot {
             themePicker.close();
             settings.close();
             rightSidebar.close();
+            mediaPlayer.close();
             powerMenu.close();
         }
     }
@@ -21,6 +22,7 @@ ShellRoot {
             launcher.close();
             settings.close();
             rightSidebar.close();
+            mediaPlayer.close();
             powerMenu.close();
         }
     }
@@ -31,6 +33,7 @@ ShellRoot {
             launcher.close();
             themePicker.close();
             rightSidebar.close();
+            mediaPlayer.close();
             powerMenu.close();
         }
     }
@@ -48,6 +51,18 @@ ShellRoot {
             launcher.close();
             themePicker.close();
             settings.close();
+            mediaPlayer.close();
+            powerMenu.close();
+        }
+    }
+
+    MediaPlayer {
+        id: mediaPlayer
+        onOpened: {
+            launcher.close();
+            themePicker.close();
+            settings.close();
+            rightSidebar.close();
             powerMenu.close();
         }
     }
@@ -59,6 +74,7 @@ ShellRoot {
             themePicker.close();
             settings.close();
             rightSidebar.close();
+            mediaPlayer.close();
         }
     }
 
@@ -101,6 +117,24 @@ ShellRoot {
         function calendar(): void { rightSidebar.toggle(0); }
         function todo(): void { rightSidebar.toggle(1); }
         function timer(): void { rightSidebar.toggle(2); }
+    }
+
+    IpcHandler {
+        target: "media"
+        function toggle(): void { mediaPlayer.toggle(); }
+        function open(): void { mediaPlayer.open(); }
+        function close(): void { mediaPlayer.close(); }
+    }
+
+    IpcHandler {
+        target: "bar"
+        function variant(v: string): void {
+            if (v === "floating" || v === "unified" || v === "vertical") {
+                Config.barVariant = v;
+                Config.barFloating = (v === "floating");
+                Config.scheduleSave();
+            }
+        }
     }
 
     IpcHandler {
@@ -154,6 +188,7 @@ ShellRoot {
             notificationsController: notifications
             powerMenuController: powerMenu
             rightSidebarController: rightSidebar
+            mediaPlayerController: mediaPlayer
         }
     }
 }

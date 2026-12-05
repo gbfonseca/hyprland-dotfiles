@@ -7,6 +7,7 @@ Item {
     id: root
 
     required property var monitor
+    property bool vertical: false
 
     readonly property var monitorWorkspaces: {
         const list = [];
@@ -22,8 +23,8 @@ Item {
         return list;
     }
 
-    implicitWidth: wsRow.implicitWidth
-    implicitHeight: wsRow.implicitHeight
+    implicitWidth: vertical ? 24 : wsLayout.implicitWidth
+    implicitHeight: vertical ? wsLayout.implicitHeight : 22
 
     MouseArea {
         anchors.fill: parent
@@ -37,9 +38,12 @@ Item {
         }
     }
 
-    RowLayout {
-        id: wsRow
-        spacing: 5
+    GridLayout {
+        id: wsLayout
+        anchors.centerIn: parent
+        columns: root.vertical ? 1 : Math.max(1, root.monitorWorkspaces.length)
+        columnSpacing: 5
+        rowSpacing: 6
 
         Repeater {
             model: root.monitorWorkspaces
@@ -51,14 +55,19 @@ Item {
                 readonly property bool isActive: modelData.active
                 readonly property bool isHovered: hoverArea.containsMouse
 
-                implicitWidth: isActive ? 30 : 22
-                implicitHeight: 22
+                Layout.alignment: Qt.AlignCenter
+                implicitWidth: root.vertical ? 22 : (isActive ? 30 : 22)
+                implicitHeight: root.vertical ? (isActive ? 30 : 20) : 22
                 radius: 11
                 color: isActive
                     ? Theme.blue
                     : (isHovered ? Theme.surfaceHi : Theme.surface)
 
                 Behavior on implicitWidth {
+                    NumberAnimation { duration: 180; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
+                }
+
+                Behavior on implicitHeight {
                     NumberAnimation { duration: 180; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
                 }
 

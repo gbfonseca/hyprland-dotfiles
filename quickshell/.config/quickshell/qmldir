@@ -7,5 +7,6 @@ ThemePicker 1.0 ThemePicker.qml
 Settings 1.0 Settings.qml
 Notifications 1.0 Notifications.qml
 RightSidebar 1.0 RightSidebar.qml
+MediaPlayer 1.0 MediaPlayer.qml
 Osd 1.0 Osd.qml
 PowerMenu 1.0 PowerMenu.qml
