@@ -1,13 +1,24 @@
-# Dotfiles — Hyprland + Quickshell (Tokyo Night)
+# Dotfiles — Hyprland + Quickshell
 
-Configuração minimalista e modular para **Hyprland (Lua API — v0.57+)** e **Quickshell**, gerenciada com **GNU Stow** no CachyOS / Arch Linux.
+Configuração modular, leve e personalizada para **Hyprland (Lua API — v0.57+)** e **Quickshell**, gerenciada com **GNU Stow** no CachyOS / Arch Linux.
+
+## Recursos
+
+- **Hyprland modular em Lua** com sincronização ao vivo de cores, gaps, bordas, blur e animações.
+- **3 variações de barra** trocáveis ao vivo pela interface (`Flutuante`, `Unificada` e `Vertical`).
+- **Multi-temas + Gerador dinâmico pelo Wallpaper** (6 paletas prontas + extração automática de cores em 3 estilos: `Tonal`, `Vibrante` e `Neutro`).
+- **App Launcher nativo** com animações suaves, busca ranqueada e ícones via `DesktopEntries`.
+- **Sidebar Direita unificada** com slider de volume (PipeWire), Quick Toggles (Wi-Fi, Bluetooth, Perfil de Energia, DND, Blur, Animações), histórico de notificações, Calendário, To-Do persistente e Timer.
+- **Player de Mídia (MPRIS) + Letras sincronizadas** (`lrclib.net` com cache local).
+- **Notificações nativas (toasts)**, **OSD flutuante de volume**, **Menu de Sessão/Energia**, **`hyprlock`** e login via **`greetd` + `regreet`**.
+- **Painel visual de Configurações (`Super + I`)** com persistência em `~/.local/state/dotfiles-theme/` (sem sujar o Git).
 
 ## Estrutura
 
 ```text
 dotfiles/
 ├── hypr/        # ~/.config/hypr/ (Hyprland Lua modular + hyprlock)
-├── quickshell/  # ~/.config/quickshell/ (barra end-4, launcher Caelestia, notificações, OSD, power menu, settings e multi-temas)
+├── quickshell/  # ~/.config/quickshell/ (shell modular completo em QML)
 ├── fuzzel/      # ~/.config/fuzzel/ (launcher alternativo opcional)
 └── system/
     └── greetd/  # Templates para /etc/greetd/ (greetd + regreet em Hyprland)
@@ -16,7 +27,7 @@ dotfiles/
 ## Dependências
 
 ```bash
-sudo pacman -S quickshell stow hyprlock greetd greetd-regreet grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl
+sudo pacman -S quickshell stow hyprlock greetd greetd-regreet grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon
 ```
 
 ## Instalação (GNU Stow)
@@ -34,16 +45,25 @@ cd ~/dotfiles
 stow -D hypr quickshell fuzzel
 ```
 
+### Login (`greetd` + `regreet`)
+
+```bash
+sudo cp ~/dotfiles/system/greetd/config.toml /etc/greetd/config.toml
+sudo cp ~/dotfiles/system/greetd/hyprland.lua /etc/greetd/hyprland.lua
+sudo cp ~/dotfiles/system/greetd/regreet.toml /etc/greetd/regreet.toml
+sudo systemctl enable greetd.service
+```
+
 ## Atalhos Principais
 
 | Atalho | Ação |
 | --- | --- |
 | `Super + Enter` | Terminal (`kitty`) |
-| `Super + Space` | App Launcher estilo Caelestia (`quickshell ipc call launcher toggle`) |
+| `Super + Space` | App Launcher (`quickshell ipc call launcher toggle`) |
 | `Super + I` / `Super + ,` | Interface de Configurações (`quickshell ipc call settings toggle`) |
 | `Super + Shift + T` | Seletor rápido de temas (`quickshell ipc call theme toggle`) |
 | `Super + N` | Sidebar Direita (Quick Toggles, Notificações, Calendário, To-Do, Timer) |
-| `Super + Shift + M` | Player de Mídia (MPRIS) + Letras sincronizadas (`lrclib.net`) |
+| `Super + Shift + M` | Player de Mídia (MPRIS) + Letras sincronizadas |
 | `Super + X` | Menu de Sessão / Energia (`quickshell ipc call power toggle`) |
 | `Super + L` | Bloquear tela (`hyprlock`) |
 | `Super + Q` | Fechar janela |
@@ -54,3 +74,4 @@ stow -D hypr quickshell fuzzel
 | `Super + S` / `Super + Shift + S` | Scratchpad (special workspace) |
 | `Print` / `Super + Print` | Screenshot região / tela inteira (clipboard) |
 | `Super + P` | Color picker (`hyprpicker`) |
+| `Super + Shift + R` | Recarregar Quickshell |

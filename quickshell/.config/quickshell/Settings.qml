@@ -32,8 +32,8 @@ Scope {
 
     readonly property var barVariants: [
         { id: "floating", icon: "󱂬", label: "Flutuante", desc: "3 grupos no topo" },
-        { id: "unified",  icon: "󰘔", label: "Unificada", desc: "Cheia (end-4)" },
-        { id: "vertical", icon: "󰕮", label: "Vertical",  desc: "Esquerda (Caelestia)" }
+        { id: "unified",  icon: "󰘔", label: "Unificada", desc: "Barra cheia no topo" },
+        { id: "vertical", icon: "󰕮", label: "Vertical",  desc: "Lateral esquerda" }
     ]
 
     function fileNameOf(path) {
