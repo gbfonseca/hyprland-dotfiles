@@ -88,13 +88,35 @@ def list_models() -> dict:
     return result
 
 
-def stream_agy(prompt: str, model: str, conv_id: str) -> None:
+def stream_agy(prompt: str, model: str, conv_id: str, unsynced_history_json: str) -> None:
     agy_bin = find_agy()
     if not agy_bin:
         emit({"type": "error", "error": "Binário 'agy' não encontrado (~/.local/bin/agy)."})
         return
 
-    cmd = [agy_bin, "-p", prompt, "--output-format", "stream-json", "--sandbox"]
+    effective_prompt = prompt
+    try:
+        unsynced = json.loads(unsynced_history_json) if unsynced_history_json else []
+        if isinstance(unsynced, list) and len(unsynced) > 0:
+            ctx_lines = []
+            for msg in unsynced[-12:]:
+                role = msg.get("role", "")
+                text = (msg.get("text") or "").strip()
+                if role == "user" and text:
+                    ctx_lines.append(f"Usuário: {text}")
+                elif role == "assistant" and text:
+                    ctx_lines.append(f"Assistente: {text}")
+            if ctx_lines:
+                effective_prompt = (
+                    "Contexto anterior desta conversa (respondido em outro provedor):\n"
+                    + "\n".join(ctx_lines)
+                    + "\n\nNova mensagem do usuário (responda diretamente dando continuidade):\n"
+                    + prompt
+                )
+    except Exception:
+        pass
+
+    cmd = [agy_bin, "-p", effective_prompt, "--output-format", "stream-json", "--sandbox"]
     if model:
         cmd.extend(["--model", model])
     if conv_id:
@@ -293,7 +315,7 @@ def main() -> int:
         if provider == "ollama":
             stream_ollama(prompt, model, history_json)
         else:
-            stream_agy(prompt, model, conv_id)
+            stream_agy(prompt, model, conv_id, history_json)
         return 0
 
     emit({"type": "error", "error": f"Unknown subcommand: {action}"})

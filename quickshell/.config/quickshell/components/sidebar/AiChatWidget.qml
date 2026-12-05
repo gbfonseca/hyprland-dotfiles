@@ -20,6 +20,7 @@ ColumnLayout {
     property bool modelDropdownOpen: false
 
     property string conversationId: ""
+    property int agySyncedCount: 0
     property bool busy: false
     property bool streamHandledEnd: false
     property string streamingText: ""
@@ -48,6 +49,7 @@ ColumnLayout {
         if (busy) stopGeneration();
         messages = [];
         conversationId = "";
+        agySyncedCount = 0;
         streamingText = "";
         modelDropdownOpen = false;
     }
@@ -140,6 +142,9 @@ ColumnLayout {
                     meta: meta
                 }]);
             }
+            if (provider === "agy") {
+                agySyncedCount = messages.length;
+            }
             streamingText = "";
             streamingStatus = "Pensando...";
             busy = false;
@@ -176,7 +181,11 @@ ColumnLayout {
         }
 
         modelDropdownOpen = false;
-        const historySnapshot = JSON.stringify(messages.filter(m => m.role === "user" || m.role === "assistant"));
+        const cleanMsgs = messages.filter(m => m.role === "user" || m.role === "assistant");
+        const historyToSend = (provider === "agy")
+            ? messages.slice(agySyncedCount).filter(m => m.role === "user" || m.role === "assistant")
+            : cleanMsgs;
+        const historySnapshot = JSON.stringify(historyToSend);
         messages = messages.concat([{ role: "user", text: p, meta: "" }]);
         streamingText = "";
         streamingStatus = "Conectando...";
