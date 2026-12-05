@@ -1,0 +1,85 @@
+# Dotfiles — Hyprland + Quickshell
+
+> **Idioma:** [English](README.md) | Português (BR)
+
+Configuração modular, leve e personalizada para **Hyprland (Lua API — v0.57+)** e **Quickshell**, gerenciada com **GNU Stow** no CachyOS / Arch Linux.
+
+## Recursos
+
+- **Hyprland modular em Lua** com sincronização ao vivo de cores, gaps, bordas, blur e animações.
+- **3 variações de barra** trocáveis ao vivo pela interface (`Flutuante`, `Unificada` e `Vertical`).
+- **Multi-temas + Gerador dinâmico pelo Wallpaper** (6 paletas prontas + extração automática de cores em 3 estilos: `Tonal`, `Vibrante` e `Neutro`).
+- **App Launcher nativo** com animações suaves, busca ranqueada e ícones via `DesktopEntries`.
+- **Sidebar Direita unificada** com duas abas:
+  - **Painel:** slider de volume (PipeWire), Quick Toggles (Wi-Fi, Bluetooth, Perfil de Energia, DND, Blur, Animações), histórico de notificações, Calendário, To-Do persistente e Timer.
+  - **AI Chat:** streaming de tokens em tempo real com **Antigravity CLI (`agy`)** (sem API key) e **Ollama** local, preservação de contexto ao alternar provedores, renderização de Markdown e syntax highlighting multi-linguagem com numeração de linhas e cópia em 1 clique.
+- **Player de Mídia (MPRIS) + Letras sincronizadas** (`lrclib.net` com cache local).
+- **Notificações nativas (toasts)**, **OSD flutuante de volume**, **Menu de Sessão/Energia**, **`hyprlock`** e login via **`greetd` + `regreet`**.
+- **Painel visual de Configurações (`Super + I`)** com persistência em `~/.local/state/dotfiles-theme/` (sem sujar o Git).
+
+## Estrutura
+
+```text
+dotfiles/
+├── hypr/        # ~/.config/hypr/ (Hyprland Lua modular + hyprlock)
+├── quickshell/  # ~/.config/quickshell/ (shell modular completo em QML)
+├── fuzzel/      # ~/.config/fuzzel/ (launcher alternativo opcional)
+└── system/
+    └── greetd/  # Templates para /etc/greetd/ (greetd + regreet em Hyprland)
+```
+
+## Dependências
+
+```bash
+sudo pacman -S quickshell stow hyprlock greetd greetd-regreet grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon
+```
+
+Opcional (para a aba AI Chat):
+- **Antigravity CLI (`agy`)** e/ou **Ollama** (`ollama`)
+
+## Instalação (GNU Stow)
+
+```bash
+git clone https://github.com/gbfonseca/hyprland-dotfiles.git ~/dotfiles
+cd ~/dotfiles
+stow hypr quickshell fuzzel
+```
+
+Para remover os symlinks:
+
+```bash
+cd ~/dotfiles
+stow -D hypr quickshell fuzzel
+```
+
+### Login (`greetd` + `regreet`)
+
+```bash
+sudo cp ~/dotfiles/system/greetd/config.toml /etc/greetd/config.toml
+sudo cp ~/dotfiles/system/greetd/hyprland.lua /etc/greetd/hyprland.lua
+sudo cp ~/dotfiles/system/greetd/regreet.toml /etc/greetd/regreet.toml
+sudo systemctl enable greetd.service
+```
+
+## Atalhos Principais
+
+| Atalho | Ação |
+| --- | --- |
+| `Super + Enter` | Terminal (`kitty`) |
+| `Super + Space` | App Launcher (`quickshell ipc call launcher toggle`) |
+| `Super + I` / `Super + ,` | Interface de Configurações (`quickshell ipc call settings toggle`) |
+| `Super + Shift + T` | Seletor rápido de temas (`quickshell ipc call theme toggle`) |
+| `Super + N` | Sidebar Direita (Quick Toggles, Notificações, Calendário, To-Do, Timer) |
+| `Super + A` | Sidebar Direita na aba AI Chat (Antigravity CLI `agy` / Ollama) |
+| `Super + Shift + M` | Player de Mídia (MPRIS) + Letras sincronizadas |
+| `Super + X` | Menu de Sessão / Energia (`quickshell ipc call power toggle`) |
+| `Super + L` | Bloquear tela (`hyprlock`) |
+| `Super + Q` | Fechar janela |
+| `Super + F` / `Super + M` | Fullscreen / Maximizar |
+| `Super + V` | Alternar floating |
+| `Super + 1..0` | Trocar workspace (`1–5` DP-3, `6–10` HDMI-A-1) |
+| `Super + Shift + 1..0` | Mover janela para workspace |
+| `Super + S` / `Super + Shift + S` | Scratchpad (special workspace) |
+| `Print` / `Super + Print` | Screenshot região / tela inteira (clipboard) |
+| `Super + P` | Color picker (`hyprpicker`) |
+| `Super + Shift + R` | Recarregar Quickshell |

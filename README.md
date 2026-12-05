@@ -1,51 +1,58 @@
 # Dotfiles — Hyprland + Quickshell
 
-Configuração modular, leve e personalizada para **Hyprland (Lua API — v0.57+)** e **Quickshell**, gerenciada com **GNU Stow** no CachyOS / Arch Linux.
+> **Language:** English | [Português (BR)](README.pt-BR.md)
 
-## Recursos
+Modular, lightweight, custom desktop setup for **Hyprland (Lua API — v0.57+)** and **Quickshell**, managed with **GNU Stow** on CachyOS / Arch Linux.
 
-- **Hyprland modular em Lua** com sincronização ao vivo de cores, gaps, bordas, blur e animações.
-- **3 variações de barra** trocáveis ao vivo pela interface (`Flutuante`, `Unificada` e `Vertical`).
-- **Multi-temas + Gerador dinâmico pelo Wallpaper** (6 paletas prontas + extração automática de cores em 3 estilos: `Tonal`, `Vibrante` e `Neutro`).
-- **App Launcher nativo** com animações suaves, busca ranqueada e ícones via `DesktopEntries`.
-- **Sidebar Direita unificada** com duas abas: **Painel** (slider de volume PipeWire, Quick Toggles, histórico de notificações, Calendário, To-Do persistente e Timer) e **AI Chat** (integrado ao Antigravity CLI `agy` sem API key + suporte a Ollama local).
-- **Player de Mídia (MPRIS) + Letras sincronizadas** (`lrclib.net` com cache local).
-- **Notificações nativas (toasts)**, **OSD flutuante de volume**, **Menu de Sessão/Energia**, **`hyprlock`** e login via **`greetd` + `regreet`**.
-- **Painel visual de Configurações (`Super + I`)** com persistência em `~/.local/state/dotfiles-theme/` (sem sujar o Git).
+## Features
 
-## Estrutura
+- **Modular Hyprland Lua config** with live synchronization of colors, gaps, borders, blur, and animations.
+- **3 switchable bar layouts** (`Floating`, `Unified`, and `Vertical`), toggled live from the Settings UI.
+- **Multi-theme system + dynamic Wallpaper palette generator** (6 curated palettes + automatic color extraction in 3 modes: `Tonal`, `Vibrant`, and `Neutral`).
+- **Native App Launcher** with smooth animations, ranked search, and app icons via `DesktopEntries`.
+- **Unified Right Sidebar** with two tabs:
+  - **Panel:** PipeWire volume slider, Quick Toggles (Wi-Fi, Bluetooth, Power Profile, DND, Blur, Animations), notification history, Calendar, persistent To-Do list, and Timer.
+  - **AI Chat:** real-time token streaming with **Antigravity CLI (`agy`)** (no API key required) and local **Ollama**, cross-provider context preservation, Markdown rendering, and multi-language code syntax highlighting with line numbers and one-click copy.
+- **MPRIS Media Player + Synced Lyrics** (`lrclib.net` with local cache).
+- **Native toast notifications**, **floating volume OSD**, **Power/Session menu**, **`hyprlock`**, and **`greetd` + `regreet`** login.
+- **Live Settings GUI (`Super + I`)** with state persisted under `~/.local/state/dotfiles-theme/` (keeps the Git repository clean).
+
+## Structure
 
 ```text
 dotfiles/
-├── hypr/        # ~/.config/hypr/ (Hyprland Lua modular + hyprlock)
-├── quickshell/  # ~/.config/quickshell/ (shell modular completo em QML)
-├── fuzzel/      # ~/.config/fuzzel/ (launcher alternativo opcional)
+├── hypr/        # ~/.config/hypr/ (modular Hyprland Lua config + hyprlock)
+├── quickshell/  # ~/.config/quickshell/ (complete modular QML desktop shell)
+├── fuzzel/      # ~/.config/fuzzel/ (optional fallback launcher)
 └── system/
-    └── greetd/  # Templates para /etc/greetd/ (greetd + regreet em Hyprland)
+    └── greetd/  # Templates for /etc/greetd/ (greetd + regreet on Hyprland)
 ```
 
-## Dependências
+## Dependencies
 
 ```bash
 sudo pacman -S quickshell stow hyprlock greetd greetd-regreet grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon
 ```
 
-## Instalação (GNU Stow)
+Optional (for the AI Chat tab):
+- **Antigravity CLI (`agy`)** and/or **Ollama** (`ollama`)
+
+## Installation (GNU Stow)
 
 ```bash
-git clone <seu-repo-github> ~/dotfiles
+git clone https://github.com/gbfonseca/hyprland-dotfiles.git ~/dotfiles
 cd ~/dotfiles
 stow hypr quickshell fuzzel
 ```
 
-Para remover os symlinks:
+To remove the symlinks:
 
 ```bash
 cd ~/dotfiles
 stow -D hypr quickshell fuzzel
 ```
 
-### Login (`greetd` + `regreet`)
+### Login Manager (`greetd` + `regreet`)
 
 ```bash
 sudo cp ~/dotfiles/system/greetd/config.toml /etc/greetd/config.toml
@@ -54,25 +61,25 @@ sudo cp ~/dotfiles/system/greetd/regreet.toml /etc/greetd/regreet.toml
 sudo systemctl enable greetd.service
 ```
 
-## Atalhos Principais
+## Keybindings
 
-| Atalho | Ação |
+| Shortcut | Action |
 | --- | --- |
 | `Super + Enter` | Terminal (`kitty`) |
 | `Super + Space` | App Launcher (`quickshell ipc call launcher toggle`) |
-| `Super + I` / `Super + ,` | Interface de Configurações (`quickshell ipc call settings toggle`) |
-| `Super + Shift + T` | Seletor rápido de temas (`quickshell ipc call theme toggle`) |
-| `Super + N` | Sidebar Direita (Quick Toggles, Notificações, Calendário, To-Do, Timer) |
-| `Super + A` | Sidebar Direita na aba AI Chat (Antigravity CLI `agy` / Ollama) |
-| `Super + Shift + M` | Player de Mídia (MPRIS) + Letras sincronizadas |
-| `Super + X` | Menu de Sessão / Energia (`quickshell ipc call power toggle`) |
-| `Super + L` | Bloquear tela (`hyprlock`) |
-| `Super + Q` | Fechar janela |
-| `Super + F` / `Super + M` | Fullscreen / Maximizar |
-| `Super + V` | Alternar floating |
-| `Super + 1..0` | Trocar workspace (`1–5` DP-3, `6–10` HDMI-A-1) |
-| `Super + Shift + 1..0` | Mover janela para workspace |
+| `Super + I` / `Super + ,` | Settings UI (`quickshell ipc call settings toggle`) |
+| `Super + Shift + T` | Quick Theme Picker (`quickshell ipc call theme toggle`) |
+| `Super + N` | Right Sidebar (Quick Toggles, Notifications, Calendar, To-Do, Timer) |
+| `Super + A` | Right Sidebar on AI Chat tab (`agy` / Ollama) |
+| `Super + Shift + M` | Media Player (MPRIS) + Synced Lyrics |
+| `Super + X` | Session / Power Menu (`quickshell ipc call power toggle`) |
+| `Super + L` | Lock screen (`hyprlock`) |
+| `Super + Q` | Close active window |
+| `Super + F` / `Super + M` | Fullscreen / Maximize |
+| `Super + V` | Toggle floating |
+| `Super + 1..0` | Switch workspace (`1–5` primary, `6–10` secondary) |
+| `Super + Shift + 1..0` | Move window to workspace |
 | `Super + S` / `Super + Shift + S` | Scratchpad (special workspace) |
-| `Print` / `Super + Print` | Screenshot região / tela inteira (clipboard) |
+| `Print` / `Super + Print` | Region / Fullscreen screenshot to clipboard |
 | `Super + P` | Color picker (`hyprpicker`) |
-| `Super + Shift + R` | Recarregar Quickshell |
+| `Super + Shift + R` | Reload Quickshell |
