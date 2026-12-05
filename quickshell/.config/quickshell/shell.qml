@@ -99,6 +99,26 @@ ShellRoot {
         function close(): void { powerMenu.close(); }
     }
 
+    IpcHandler {
+        target: "wallpaper"
+        function set(path: string): void {
+            Config.wallpaperPath = path;
+            Config.scheduleSave();
+        }
+        function current(): string {
+            return Config.wallpaperPath;
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        Wallpaper {
+            required property var modelData
+            screen: modelData
+        }
+    }
+
     Variants {
         model: Quickshell.screens
 

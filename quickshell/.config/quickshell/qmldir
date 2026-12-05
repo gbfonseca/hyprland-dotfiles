@@ -1,6 +1,7 @@
 singleton Theme 1.0 Theme.qml
 singleton Config 1.0 Config.qml
 Bar 1.0 Bar.qml
+Wallpaper 1.0 Wallpaper.qml
 Launcher 1.0 Launcher.qml
 ThemePicker 1.0 ThemePicker.qml
 Settings 1.0 Settings.qml
