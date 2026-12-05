@@ -248,6 +248,7 @@ PanelWindow {
 
                 Audio {
                     visible: Config.showAudio
+                    settingsController: barWindow.settingsController
                 }
 
                 Rectangle {

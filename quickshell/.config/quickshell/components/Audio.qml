@@ -6,6 +6,8 @@ import ".."
 Rectangle {
     id: root
 
+    property var settingsController: null
+
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property bool hasAudio: sink !== null && sink.audio !== null
     readonly property bool muted: hasAudio ? sink.audio.muted : false
@@ -53,9 +55,12 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
 
-        onClicked: {
-            if (root.hasAudio) {
+        onClicked: (mouse) => {
+            if (mouse.button === Qt.RightButton) {
+                if (root.settingsController) root.settingsController.open(6);
+            } else if (root.hasAudio) {
                 root.sink.audio.muted = !root.sink.audio.muted;
             }
         }

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Services.Pipewire
 
 Scope {
     id: root
@@ -23,8 +24,46 @@ Scope {
         { icon: "󱂬", label: "Barra" },
         { icon: "󰖲", label: "Hyprland" },
         { icon: "󰍉", label: "Launcher" },
-        { icon: "󱐋", label: "Energia" }
+        { icon: "󱐋", label: "Energia" },
+        { icon: "󰓃", label: "Áudio" }
     ]
+
+    readonly property var audioSinks: {
+        const out = [];
+        const all = Pipewire.nodes.values;
+        for (let i = 0; i < all.length; i++) {
+            const n = all[i];
+            if (n && n.isSink && !n.isStream && n.audio) out.push(n);
+        }
+        return out;
+    }
+
+    readonly property var audioSources: {
+        const out = [];
+        const all = Pipewire.nodes.values;
+        for (let i = 0; i < all.length; i++) {
+            const n = all[i];
+            if (n && !n.isSink && !n.isStream && n.audio && !(n.name || "").endsWith(".monitor")) out.push(n);
+        }
+        return out;
+    }
+
+    function sinkLabel(n) {
+        if (!n) return "";
+        return n.nickname || n.description || n.name || "Dispositivo";
+    }
+
+    function sinkIcon(n) {
+        const d = ((n && (n.description || n.name)) || "").toLowerCase();
+        if (d.includes("hdmi") || d.includes("displayport") || d.includes("/dp")) return "󰍹";
+        if (d.includes("usb") || d.includes("fosi") || d.includes("dac")) return "󰋋";
+        if (d.includes("iec958") || d.includes("digital")) return "󰓃";
+        return "󰕾";
+    }
+
+    PwObjectTracker {
+        objects: root.audioSinks.concat(root.audioSources)
+    }
 
     readonly property var powerProfiles: [
         { id: "power-saver", icon: "󰾆", label: "Eco",        desc: "Menor consumo",     color: Theme.green },
@@ -81,7 +120,10 @@ Scope {
         return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null;
     }
 
-    function open() {
+    function open(tabIdx) {
+        if (typeof tabIdx === "number" && tabIdx >= 0 && tabIdx < tabs.length) {
+            activeTab = tabIdx;
+        }
         targetScreen = resolveFocusedScreen();
         opened();
         isOpen = true;
@@ -1677,6 +1719,232 @@ Scope {
                                                 powerActionProc.running = false;
                                                 powerActionProc.running = true;
                                             }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // === TAB 6: ÁUDIO ===
+                            ColumnLayout {
+                                visible: root.activeTab === 6
+                                Layout.fillWidth: true
+                                spacing: 8
+
+                                Text {
+                                    text: "Saída de áudio"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    color: Theme.fgDim
+                                }
+
+                                Repeater {
+                                    model: root.audioSinks
+
+                                    delegate: Rectangle {
+                                        id: sinkCard
+                                        required property var modelData
+                                        readonly property bool isDefault: Pipewire.defaultAudioSink === modelData
+                                        readonly property real vol: modelData.audio ? modelData.audio.volume : 0
+                                        readonly property bool muted: modelData.audio ? modelData.audio.muted : false
+
+                                        Layout.fillWidth: true
+                                        implicitHeight: sinkCol.implicitHeight + 20
+                                        radius: 12
+                                        color: isDefault ? Theme.surface : (sinkM.containsMouse ? Theme.bgAlt : Theme.bgDark)
+                                        border.color: isDefault ? Theme.blue : Theme.border
+                                        border.width: isDefault ? 2 : 1
+
+                                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                                        MouseArea {
+                                            id: sinkM
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: Pipewire.preferredDefaultAudioSink = sinkCard.modelData
+                                        }
+
+                                        ColumnLayout {
+                                            id: sinkCol
+                                            anchors {
+                                                left: parent.left
+                                                right: parent.right
+                                                top: parent.top
+                                                margins: 10
+                                            }
+                                            spacing: 8
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 10
+
+                                                Text {
+                                                    text: root.sinkIcon(sinkCard.modelData)
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 18
+                                                    color: sinkCard.isDefault ? Theme.blue : Theme.fgDim
+                                                }
+
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: root.sinkLabel(sinkCard.modelData)
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 12
+                                                    font.bold: sinkCard.isDefault
+                                                    color: Theme.fg
+                                                    elide: Text.ElideRight
+                                                }
+
+                                                Text {
+                                                    visible: sinkCard.isDefault
+                                                    text: "󰄬 Ativa"
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 10
+                                                    font.bold: true
+                                                    color: Theme.blue
+                                                }
+                                            }
+
+                                            // Per-device volume
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+
+                                                Text {
+                                                    text: sinkCard.muted ? "󰝟" : "󰕾"
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 14
+                                                    color: sinkCard.muted ? Theme.red : Theme.fgMuted
+
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        anchors.margins: -4
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: {
+                                                            if (sinkCard.modelData.audio) sinkCard.modelData.audio.muted = !sinkCard.muted;
+                                                        }
+                                                    }
+                                                }
+
+                                                Item {
+                                                    id: volTrack
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: 16
+
+                                                    function setFromX(mx) {
+                                                        if (!sinkCard.modelData.audio) return;
+                                                        sinkCard.modelData.audio.volume = Math.max(0, Math.min(1, mx / width));
+                                                    }
+
+                                                    Rectangle {
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        width: parent.width
+                                                        height: 6
+                                                        radius: 3
+                                                        color: Theme.bgAlt
+
+                                                        Rectangle {
+                                                            width: parent.width * Math.min(1, sinkCard.vol)
+                                                            height: parent.height
+                                                            radius: 3
+                                                            color: sinkCard.muted ? Theme.fgDim : Theme.blue
+                                                        }
+                                                    }
+
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onPressed: (m) => volTrack.setFromX(m.x)
+                                                        onPositionChanged: (m) => { if (pressed) volTrack.setFromX(m.x); }
+                                                    }
+                                                }
+
+                                                Text {
+                                                    Layout.preferredWidth: 36
+                                                    horizontalAlignment: Text.AlignRight
+                                                    text: Math.round(sinkCard.vol * 100) + "%"
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 10
+                                                    font.bold: true
+                                                    color: Theme.fgMuted
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    visible: root.audioSinks.length === 0
+                                    text: "Nenhuma saída de áudio encontrada"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 11
+                                    color: Theme.fgDim
+                                }
+
+                                Text {
+                                    Layout.topMargin: 6
+                                    text: "Entrada (microfone)"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    color: Theme.fgDim
+                                }
+
+                                Repeater {
+                                    model: root.audioSources
+
+                                    delegate: Rectangle {
+                                        id: srcCard
+                                        required property var modelData
+                                        readonly property bool isDefault: Pipewire.defaultAudioSource === modelData
+
+                                        Layout.fillWidth: true
+                                        implicitHeight: 42
+                                        radius: 12
+                                        color: isDefault ? Theme.surface : (srcM.containsMouse ? Theme.bgAlt : Theme.bgDark)
+                                        border.color: isDefault ? Theme.purple : Theme.border
+                                        border.width: isDefault ? 2 : 1
+
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 12
+                                            anchors.rightMargin: 12
+                                            spacing: 10
+
+                                            Text {
+                                                text: "󰍬"
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 16
+                                                color: srcCard.isDefault ? Theme.purple : Theme.fgDim
+                                            }
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: root.sinkLabel(srcCard.modelData)
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 12
+                                                font.bold: srcCard.isDefault
+                                                color: Theme.fg
+                                                elide: Text.ElideRight
+                                            }
+
+                                            Text {
+                                                visible: srcCard.isDefault
+                                                text: "󰄬 Ativa"
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 10
+                                                font.bold: true
+                                                color: Theme.purple
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            id: srcM
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: Pipewire.preferredDefaultAudioSource = srcCard.modelData
                                         }
                                     }
                                 }

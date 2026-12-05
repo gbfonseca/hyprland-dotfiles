@@ -124,6 +124,7 @@ ShellRoot {
         target: "settings"
         function toggle(): void { settings.toggle(); }
         function open(): void { settings.open(); }
+        function audio(): void { settings.open(6); }
         function close(): void { settings.close(); }
     }
 
@@ -143,11 +144,10 @@ ShellRoot {
         function toggle(): void { mediaPlayer.toggle(); }
         function open(): void { mediaPlayer.open(); }
         function close(): void { mediaPlayer.close(); }
-        function playPause(): void { mediaPlayer.playPause(); }
-        function next(): void { mediaPlayer.nextTrack(); }
-        function previous(): void { mediaPlayer.previousTrack(); }
-        function stop(): void { mediaPlayer.stopPlayback(); }
     }
+
+    // Hardware media keys (see MediaKeys.qml)
+    MediaKeys {}
 
     IpcHandler {
         target: "sysmon"
