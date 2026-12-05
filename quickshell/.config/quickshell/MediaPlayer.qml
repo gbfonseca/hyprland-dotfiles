@@ -129,6 +129,25 @@ Scope {
         else open();
     }
 
+    function playPause() {
+        if (player) player.togglePlaying();
+    }
+
+    function nextTrack() {
+        if (player) player.next();
+    }
+
+    function previousTrack() {
+        if (player) player.previous();
+    }
+
+    function stopPlayback() {
+        if (player) {
+            if (typeof player.pause === "function") player.pause();
+            else if (isPlaying) player.togglePlaying();
+        }
+    }
+
     onTrackKeyChanged: {
         syncPosition();
         if (isOpen) maybeFetchLyrics();

@@ -128,38 +128,21 @@ def write_outputs(theme: dict, apply_now: bool) -> None:
     state_dir = Path.home() / ".local" / "state" / "dotfiles-theme"
     state_dir.mkdir(parents=True, exist_ok=True)
 
-    (state_dir / "wallpaper-theme.json").write_text(
+    wall_json = state_dir / "wallpaper-theme.json"
+    wall_json.write_text(
         json.dumps(theme, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
 
     if apply_now:
-        (state_dir / "current").write_text(theme["id"] + "\n", encoding="utf-8")
-        hypr_lua = "\n".join(
-            [
-                f"-- Auto-generated from wallpaper ({theme['description']})",
-                f'TN_BG      = "{to_hypr_rgba(theme["bg"])}"',
-                f'TN_BG_DARK = "{to_hypr_rgba(theme["bgDark"])}"',
-                f'TN_BG_ALT  = "{to_hypr_rgba(theme["bgAlt"])}"',
-                f'TN_SURFACE = "{to_hypr_rgba(theme["surface"])}"',
-                f'TN_BORDER  = "{to_hypr_rgba(theme["border"])}"',
-                f'TN_FG      = "{to_hypr_rgba(theme["fg"])}"',
-                f'TN_FG_DIM  = "{to_hypr_rgba(theme["fgDim"])}"',
-                f'TN_BLUE    = "{to_hypr_rgba(theme["blue"])}"',
-                f'TN_CYAN    = "{to_hypr_rgba(theme["cyan"])}"',
-                f'TN_PURPLE  = "{to_hypr_rgba(theme["purple"])}"',
-                f'TN_GREEN   = "{to_hypr_rgba(theme["green"])}"',
-                f'TN_YELLOW  = "{to_hypr_rgba(theme["yellow"])}"',
-                f'TN_RED     = "{to_hypr_rgba(theme["red"])}"',
-            ]
-        ) + "\n"
-        (state_dir / "hypr.lua").write_text(hypr_lua, encoding="utf-8")
-        subprocess.run(
-            ["hyprctl", "reload"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
+        apply_script = Path(__file__).resolve().parent / "apply-theme.py"
+        if apply_script.is_file():
+            subprocess.run(
+                ["python3", str(apply_script), str(wall_json)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
 
 
 def main() -> int:
