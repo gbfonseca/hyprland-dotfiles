@@ -94,6 +94,7 @@ hl.bind(mainMod .. " + SHIFT + T", hl.dsp.exec_cmd("quickshell ipc call theme to
 hl.bind(mainMod .. " + I",         hl.dsp.exec_cmd("quickshell ipc call settings toggle"))
 hl.bind(mainMod .. " + comma",     hl.dsp.exec_cmd("quickshell ipc call settings toggle"))
 hl.bind(mainMod .. " + N",         hl.dsp.exec_cmd("quickshell ipc call notifications toggle"))
+hl.bind(mainMod .. " + A",         hl.dsp.exec_cmd("quickshell ipc call sidebar ai"))
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("quickshell ipc call media toggle"))
 hl.bind(mainMod .. " + X",         hl.dsp.exec_cmd("quickshell ipc call power toggle"))
 hl.bind(mainMod .. " + L",         hl.dsp.exec_cmd("hyprlock"))

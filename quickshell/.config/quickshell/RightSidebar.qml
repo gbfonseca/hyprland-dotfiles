@@ -16,6 +16,7 @@ Scope {
 
     property bool isOpen: false
     property real openProgress: 0.0
+    property int topTab: 0      // 0: Painel (Controls/Notifs/Calendar), 1: AI Chat
     property int bottomTab: 0   // 0: Calendar, 1: To-Do, 2: Timer
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
 
@@ -39,7 +40,12 @@ Scope {
         return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null;
     }
 
-    function open(tabIndex) {
+    function open(tabIndex, mainTab) {
+        if (typeof mainTab === "number") {
+            topTab = mainTab;
+        } else if (typeof tabIndex === "number") {
+            topTab = 0;
+        }
         if (typeof tabIndex === "number") {
             bottomTab = tabIndex;
         }
@@ -53,6 +59,15 @@ Scope {
         focusTimer.restart();
     }
 
+    function openAi() {
+        open(undefined, 1);
+    }
+
+    function toggleAi() {
+        if (isOpen && topTab === 1) close();
+        else openAi();
+    }
+
     function close() {
         if (!isOpen) return;
         isOpen = false;
@@ -62,10 +77,10 @@ Scope {
     }
 
     function toggle(tabIndex) {
-        if (isOpen && (typeof tabIndex !== "number" || bottomTab === tabIndex)) {
+        if (isOpen && topTab === 0 && (typeof tabIndex !== "number" || bottomTab === tabIndex)) {
             close();
         } else {
-            open(tabIndex);
+            open(tabIndex, 0);
         }
     }
 
@@ -89,9 +104,12 @@ Scope {
 
     Timer {
         id: focusTimer
-        interval: 25
+        interval: 30
         repeat: false
-        onTriggered: keyHost.forceActiveFocus()
+        onTriggered: {
+            if (root.topTab === 1) aiChat.focusInput();
+            else keyHost.forceActiveFocus();
+        }
     }
 
     PanelWindow {
@@ -169,6 +187,107 @@ Scope {
                 anchors.fill: parent
                 anchors.margins: 14
                 spacing: 12
+
+                // --- MODE SWITCHER: Painel | AI Chat ---
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 34
+                    radius: 12
+                    color: Theme.bgDark
+                    border.color: Theme.border
+                    border.width: 1
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 3
+                        spacing: 4
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: 9
+                            color: root.topTab === 0 ? Theme.surface : "transparent"
+
+                            RowLayout {
+                                anchors.centerIn: parent
+                                spacing: 6
+
+                                Text {
+                                    text: "󰒓"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 13
+                                    color: root.topTab === 0 ? Theme.blue : Theme.fgDim
+                                }
+
+                                Text {
+                                    text: "Painel"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 11
+                                    font.bold: root.topTab === 0
+                                    color: root.topTab === 0 ? Theme.fg : Theme.fgMuted
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.topTab = 0
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: 9
+                            color: root.topTab === 1 ? Theme.surface : "transparent"
+
+                            RowLayout {
+                                anchors.centerIn: parent
+                                spacing: 6
+
+                                Text {
+                                    text: "󰚩"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 13
+                                    color: root.topTab === 1 ? Theme.blue : Theme.fgDim
+                                }
+
+                                Text {
+                                    text: "AI Chat"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 11
+                                    font.bold: root.topTab === 1
+                                    color: root.topTab === 1 ? Theme.fg : Theme.fgMuted
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.topTab = 1;
+                                    aiChat.focusInput();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // --- PAGE 1: AI CHAT ---
+                AiChatWidget {
+                    id: aiChat
+                    visible: root.topTab === 1
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    onRequestClose: root.close()
+                }
+
+                // --- PAGE 0: CONTROL PANEL + NOTIFICATIONS + BOTTOM WIDGETS ---
+                ColumnLayout {
+                    visible: root.topTab === 0
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 12
 
                 // --- TOP: Uptime, Volume Slider & Quick Toggles ---
                 QuickControls {
@@ -504,6 +623,7 @@ Scope {
                             }
                         }
                     }
+                }
                 }
             }
         }

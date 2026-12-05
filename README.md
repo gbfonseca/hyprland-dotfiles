@@ -8,7 +8,7 @@ Configuração modular, leve e personalizada para **Hyprland (Lua API — v0.57+
 - **3 variações de barra** trocáveis ao vivo pela interface (`Flutuante`, `Unificada` e `Vertical`).
 - **Multi-temas + Gerador dinâmico pelo Wallpaper** (6 paletas prontas + extração automática de cores em 3 estilos: `Tonal`, `Vibrante` e `Neutro`).
 - **App Launcher nativo** com animações suaves, busca ranqueada e ícones via `DesktopEntries`.
-- **Sidebar Direita unificada** com slider de volume (PipeWire), Quick Toggles (Wi-Fi, Bluetooth, Perfil de Energia, DND, Blur, Animações), histórico de notificações, Calendário, To-Do persistente e Timer.
+- **Sidebar Direita unificada** com duas abas: **Painel** (slider de volume PipeWire, Quick Toggles, histórico de notificações, Calendário, To-Do persistente e Timer) e **AI Chat** (integrado ao Antigravity CLI `agy` sem API key + suporte a Ollama local).
 - **Player de Mídia (MPRIS) + Letras sincronizadas** (`lrclib.net` com cache local).
 - **Notificações nativas (toasts)**, **OSD flutuante de volume**, **Menu de Sessão/Energia**, **`hyprlock`** e login via **`greetd` + `regreet`**.
 - **Painel visual de Configurações (`Super + I`)** com persistência em `~/.local/state/dotfiles-theme/` (sem sujar o Git).
@@ -63,6 +63,7 @@ sudo systemctl enable greetd.service
 | `Super + I` / `Super + ,` | Interface de Configurações (`quickshell ipc call settings toggle`) |
 | `Super + Shift + T` | Seletor rápido de temas (`quickshell ipc call theme toggle`) |
 | `Super + N` | Sidebar Direita (Quick Toggles, Notificações, Calendário, To-Do, Timer) |
+| `Super + A` | Sidebar Direita na aba AI Chat (Antigravity CLI `agy` / Ollama) |
 | `Super + Shift + M` | Player de Mídia (MPRIS) + Letras sincronizadas |
 | `Super + X` | Menu de Sessão / Energia (`quickshell ipc call power toggle`) |
 | `Super + L` | Bloquear tela (`hyprlock`) |

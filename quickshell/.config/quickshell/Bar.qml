@@ -253,6 +253,36 @@ PanelWindow {
                     color: Theme.border
                 }
 
+                // AI Chat quick button
+                Rectangle {
+                    implicitWidth: 26
+                    implicitHeight: 26
+                    radius: Math.max(6, Math.min(10, Config.barRadius - 3))
+                    color: aiMouse.containsMouse
+                        ? Theme.surfaceHi
+                        : (barWindow.rightSidebarController && barWindow.rightSidebarController.isOpen && barWindow.rightSidebarController.topTab === 1 ? Theme.surface : "transparent")
+
+                    Behavior on color { ColorAnimation { duration: 120 } }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "󰚩"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 15
+                        color: Theme.cyan
+                    }
+
+                    MouseArea {
+                        id: aiMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (barWindow.rightSidebarController) barWindow.rightSidebarController.toggleAi();
+                        }
+                    }
+                }
+
                 // Notification Center / Right Sidebar bell
                 Rectangle {
                     implicitWidth: notifRow.implicitWidth + 12

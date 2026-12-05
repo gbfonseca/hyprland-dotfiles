@@ -117,6 +117,7 @@ ShellRoot {
         function calendar(): void { rightSidebar.toggle(0); }
         function todo(): void { rightSidebar.toggle(1); }
         function timer(): void { rightSidebar.toggle(2); }
+        function ai(): void { rightSidebar.toggleAi(); }
     }
 
     IpcHandler {
