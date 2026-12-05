@@ -31,7 +31,7 @@ dotfiles/
 ## Dependencies
 
 ```bash
-sudo pacman -S quickshell stow hyprlock greetd greetd-regreet grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon
+sudo pacman -S quickshell stow hyprlock hypridle greetd greetd-regreet grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon
 ```
 
 Optional (for the AI Chat tab):

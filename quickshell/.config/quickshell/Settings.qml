@@ -13,6 +13,7 @@ Scope {
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     property int activeTab: 0
     property var wallpaperList: []
+    property bool hypridleInstalled: true
 
     signal opened()
 
@@ -21,7 +22,14 @@ Scope {
         { icon: "󰸉", label: "Wallpaper" },
         { icon: "󱂬", label: "Barra" },
         { icon: "󰖲", label: "Hyprland" },
-        { icon: "󰍉", label: "Launcher" }
+        { icon: "󰍉", label: "Launcher" },
+        { icon: "󱐋", label: "Energia" }
+    ]
+
+    readonly property var powerProfiles: [
+        { id: "power-saver", icon: "󰾆", label: "Eco",        desc: "Menor consumo",     color: Theme.green },
+        { id: "balanced",    icon: "󰾅", label: "Balanceado", desc: "Uso diário",        color: Theme.blue },
+        { id: "performance", icon: "󰓅", label: "Performance",desc: "Desempenho máximo", color: Theme.red }
     ]
 
     readonly property var schemes: [
@@ -81,6 +89,7 @@ Scope {
         openAnim.restart();
         focusTimer.restart();
         scanWallpapers();
+        if (!powerCheckProc.running) powerCheckProc.running = true;
     }
 
     function close() {
@@ -96,6 +105,37 @@ Scope {
         } else {
             open();
         }
+    }
+
+    Process {
+        id: powerCheckProc
+        running: false
+        command: [
+            "sh", "-c",
+            "printf 'PROF:%s\\n' \"$(powerprofilesctl get 2>/dev/null || echo balanced)\"; " +
+            "printf 'IDLE:%s\\n' \"$(command -v hypridle >/dev/null 2>&1 && echo 1 || echo 0)\""
+        ]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = text.trim().split("\n");
+                for (let i = 0; i < lines.length; i++) {
+                    if (lines[i].startsWith("PROF:")) {
+                        const p = lines[i].slice(5).trim();
+                        if (p === "power-saver" || p === "balanced" || p === "performance") {
+                            Config.powerProfile = p;
+                        }
+                    } else if (lines[i].startsWith("IDLE:")) {
+                        root.hypridleInstalled = (lines[i].slice(5).trim() === "1");
+                    }
+                }
+            }
+        }
+    }
+
+    Process {
+        id: powerActionProc
+        running: false
     }
 
     Process {
@@ -239,6 +279,7 @@ Scope {
         required property real to
         property real step: 1
         property string suffix: ""
+        property string zeroLabel: ""
         property int decimals: 0
         signal moved(real newValue)
 
@@ -276,7 +317,9 @@ Scope {
                 Item { Layout.fillWidth: true }
 
                 Text {
-                    text: (slRow.decimals > 0 ? slRow.value.toFixed(slRow.decimals) : Math.round(slRow.value)) + slRow.suffix
+                    text: (slRow.zeroLabel.length > 0 && Math.round(slRow.value) === 0)
+                        ? slRow.zeroLabel
+                        : ((slRow.decimals > 0 ? slRow.value.toFixed(slRow.decimals) : Math.round(slRow.value)) + slRow.suffix)
                     font.family: Theme.fontFamily
                     font.pixelSize: 12
                     font.bold: true
@@ -1353,6 +1396,289 @@ Scope {
                                     sublabel: "Desative para um visual mais compacto"
                                     checked: Config.launcherShowDescriptions
                                     onToggled: (v) => { Config.launcherShowDescriptions = v; Config.scheduleSave(); }
+                                }
+                            }
+
+                            // === TAB 5: ENERGIA & INATIVIDADE ===
+                            ColumnLayout {
+                                visible: root.activeTab === 5
+                                Layout.fillWidth: true
+                                spacing: 10
+
+                                // Power Profile Cards (Eco / Balanceado / Performance)
+                                Text {
+                                    text: "Perfil de energia (amd_pstate / power-profiles-daemon)"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    color: Theme.fgDim
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Repeater {
+                                        model: root.powerProfiles
+
+                                        delegate: Rectangle {
+                                            id: pCard
+                                            required property var modelData
+                                            readonly property bool isSel: Config.powerProfile === modelData.id
+
+                                            Layout.fillWidth: true
+                                            implicitHeight: 74
+                                            radius: 12
+                                            color: isSel
+                                                ? Theme.surface
+                                                : (pCardM.containsMouse ? Theme.bgAlt : Theme.bgDark)
+                                            border.color: isSel ? modelData.color : Theme.border
+                                            border.width: isSel ? 2 : 1
+
+                                            Behavior on color { ColorAnimation { duration: 120 } }
+                                            Behavior on border.color { ColorAnimation { duration: 120 } }
+
+                                            ColumnLayout {
+                                                anchors.centerIn: parent
+                                                spacing: 3
+
+                                                Text {
+                                                    Layout.alignment: Qt.AlignHCenter
+                                                    text: pCard.modelData.icon
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 20
+                                                    color: pCard.isSel ? pCard.modelData.color : Theme.fgDim
+                                                }
+
+                                                Text {
+                                                    Layout.alignment: Qt.AlignHCenter
+                                                    text: pCard.modelData.label
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 12
+                                                    font.bold: pCard.isSel
+                                                    color: Theme.fg
+                                                }
+
+                                                Text {
+                                                    Layout.alignment: Qt.AlignHCenter
+                                                    text: pCard.modelData.desc
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 9
+                                                    color: Theme.fgDim
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                id: pCardM
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: Config.setPowerProfile(pCard.modelData.id)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Warning banner if hypridle is not installed yet
+                                Rectangle {
+                                    visible: !root.hypridleInstalled
+                                    Layout.fillWidth: true
+                                    implicitHeight: 42
+                                    radius: 10
+                                    color: Theme.bgAlt
+                                    border.color: Theme.yellow
+                                    border.width: 1
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 12
+                                        anchors.rightMargin: 12
+                                        spacing: 8
+
+                                        Text {
+                                            text: "󰀪"
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 15
+                                            color: Theme.yellow
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: "Instale hypridle (sudo pacman -S hypridle) para ativar os tempos abaixo."
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 11
+                                            color: Theme.fgMuted
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+                                }
+
+                                // Master Idle Switch (Caffeine toggle)
+                                SettingSwitch {
+                                    label: "Temporizadores de inatividade (hypridle)"
+                                    sublabel: "Desative para manter a tela sempre ligada (modo cafeína)"
+                                    checked: Config.idleEnabled
+                                    onToggled: (v) => { Config.idleEnabled = v; Config.scheduleSave(); }
+                                }
+
+                                // Quick idle presets
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 6
+                                    enabled: Config.idleEnabled
+                                    opacity: Config.idleEnabled ? 1.0 : 0.45
+
+                                    Repeater {
+                                        model: [
+                                            { label: "Nunca",   lock: 0,  dpms: 0,  susp: 0 },
+                                            { label: "Desktop", lock: 10, dpms: 15, susp: 0 },
+                                            { label: "Padrão",  lock: 5,  dpms: 10, susp: 30 },
+                                            { label: "Economia",lock: 3,  dpms: 5,  susp: 15 }
+                                        ]
+
+                                        delegate: Rectangle {
+                                            id: prePill
+                                            required property var modelData
+                                            readonly property bool isMatch: Config.idleLockMinutes === modelData.lock
+                                                && Config.idleDpmsMinutes === modelData.dpms
+                                                && Config.idleSuspendMinutes === modelData.susp
+
+                                            Layout.fillWidth: true
+                                            implicitHeight: 28
+                                            radius: 8
+                                            color: isMatch ? Theme.surfaceHi : (preM.containsMouse ? Theme.surface : Theme.bgAlt)
+                                            border.color: isMatch ? Theme.blue : Theme.border
+                                            border.width: 1
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: prePill.modelData.label
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 11
+                                                font.bold: prePill.isMatch
+                                                color: prePill.isMatch ? Theme.blue : Theme.fgMuted
+                                            }
+
+                                            MouseArea {
+                                                id: preM
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    Config.idleLockMinutes = prePill.modelData.lock;
+                                                    Config.idleDpmsMinutes = prePill.modelData.dpms;
+                                                    Config.idleSuspendMinutes = prePill.modelData.susp;
+                                                    Config.scheduleSave();
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Idle timeout sliders
+                                SettingSlider {
+                                    enabled: Config.idleEnabled
+                                    opacity: Config.idleEnabled ? 1.0 : 0.45
+                                    label: "Bloquear tela automaticamente (hyprlock)"
+                                    value: Config.idleLockMinutes
+                                    from: 0
+                                    to: 60
+                                    step: 1
+                                    suffix: " min"
+                                    zeroLabel: "Nunca"
+                                    onMoved: (v) => { Config.idleLockMinutes = Math.round(v); Config.scheduleSave(); }
+                                }
+
+                                SettingSlider {
+                                    enabled: Config.idleEnabled
+                                    opacity: Config.idleEnabled ? 1.0 : 0.45
+                                    label: "Desligar monitores (DPMS)"
+                                    value: Config.idleDpmsMinutes
+                                    from: 0
+                                    to: 90
+                                    step: 1
+                                    suffix: " min"
+                                    zeroLabel: "Nunca"
+                                    onMoved: (v) => { Config.idleDpmsMinutes = Math.round(v); Config.scheduleSave(); }
+                                }
+
+                                SettingSlider {
+                                    enabled: Config.idleEnabled
+                                    opacity: Config.idleEnabled ? 1.0 : 0.45
+                                    label: "Suspender computador"
+                                    value: Config.idleSuspendMinutes
+                                    from: 0
+                                    to: 120
+                                    step: 5
+                                    suffix: " min"
+                                    zeroLabel: "Nunca"
+                                    onMoved: (v) => { Config.idleSuspendMinutes = Math.round(v); Config.scheduleSave(); }
+                                }
+
+                                // Quick actions row
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: 34
+                                        radius: 10
+                                        color: lkNowM.containsMouse ? Theme.surfaceHi : Theme.bgAlt
+                                        border.color: Theme.border
+                                        border.width: 1
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "󰌾 Bloquear agora"
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 11
+                                            color: Theme.blue
+                                        }
+
+                                        MouseArea {
+                                            id: lkNowM
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                root.close();
+                                                powerActionProc.command = ["hyprlock"];
+                                                powerActionProc.running = false;
+                                                powerActionProc.running = true;
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: 34
+                                        radius: 10
+                                        color: spNowM.containsMouse ? Theme.surfaceHi : Theme.bgAlt
+                                        border.color: Theme.border
+                                        border.width: 1
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "󰤄 Suspender agora"
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 11
+                                            color: Theme.cyan
+                                        }
+
+                                        MouseArea {
+                                            id: spNowM
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                root.close();
+                                                powerActionProc.command = ["systemctl", "suspend"];
+                                                powerActionProc.running = false;
+                                                powerActionProc.running = true;
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
