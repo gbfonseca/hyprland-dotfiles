@@ -1,0 +1,101 @@
+/* ReGreet — Tokyo Night Glass Theme */
+
+window {
+    background-color: #16161e;
+    color: #c0caf5;
+    font-family: "MesloLGS Nerd Font", sans-serif;
+}
+
+/* Login box container */
+frame,
+.background box > frame,
+box.vertical > frame {
+    background-color: rgba(26, 27, 38, 0.84);
+    border: 1px solid rgba(122, 162, 247, 0.35);
+    border-radius: 20px;
+    padding: 20px 24px;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+}
+
+frame > border {
+    border: none;
+}
+
+label {
+    color: #c0caf5;
+    font-weight: 600;
+}
+
+/* Top clock pill */
+headerbar,
+box.top,
+label.clock {
+    background-color: rgba(26, 27, 38, 0.78);
+    border: 1px solid rgba(65, 72, 104, 0.7);
+    border-radius: 14px;
+    padding: 6px 16px;
+    color: #c0caf5;
+    font-weight: 700;
+}
+
+/* Inputs & dropdowns */
+entry,
+combobox button,
+dropdown button {
+    background-color: rgba(36, 40, 59, 0.92);
+    color: #c0caf5;
+    border: 1px solid #414868;
+    border-radius: 11px;
+    padding: 7px 12px;
+    min-height: 24px;
+}
+
+entry:focus,
+entry:focus-within {
+    border-color: #7aa2f7;
+    box-shadow: 0 0 0 2px rgba(122, 162, 247, 0.25);
+}
+
+/* General buttons */
+button {
+    background-color: rgba(41, 46, 66, 0.92);
+    color: #c0caf5;
+    border: 1px solid #414868;
+    border-radius: 11px;
+    padding: 7px 16px;
+    font-weight: 600;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+button:hover {
+    background-color: #343b58;
+    border-color: #7aa2f7;
+}
+
+/* Primary login button */
+button.suggested-action {
+    background-color: #7aa2f7;
+    color: #16161e;
+    border-color: #7aa2f7;
+    font-weight: 700;
+}
+
+button.suggested-action:hover {
+    background-color: #bb9af7;
+    border-color: #bb9af7;
+}
+
+/* Power / Reboot buttons */
+button.destructive-action {
+    background-color: rgba(26, 27, 38, 0.84);
+    color: #f7768e;
+    border: 1px solid rgba(247, 118, 142, 0.45);
+    border-radius: 12px;
+    padding: 8px 18px;
+}
+
+button.destructive-action:hover {
+    background-color: #f7768e;
+    color: #16161e;
+    border-color: #f7768e;
+}
