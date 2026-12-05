@@ -68,6 +68,23 @@ ColumnLayout {
         { val: 2, label: "Tela cheia" }
     ]
 
+    readonly property var cmOptions: [
+        { val: "srgb",    label: "SDR (sRGB)",   hdr: false },
+        { val: "hdr",     label: "HDR10",        hdr: true  },
+        { val: "hdredid", label: "HDR (EDID)",   hdr: true  },
+        { val: "wide",    label: "Wide BT.2020", hdr: false },
+        { val: "dcip3",   label: "DCI-P3",       hdr: false }
+    ]
+
+    readonly property var bitdepthOptions: [
+        { val: 8,  label: "8-bit (SDR)" },
+        { val: 10, label: "10-bit (HDR / Wide)" }
+    ]
+
+    function isHdrPreset(cmVal) {
+        return cmVal === "hdr" || cmVal === "hdredid";
+    }
+
     function logicalWidth(m) {
         if (!m) return 1920;
         const rawW = (m.transform % 2 === 1) ? m.height : m.width;
@@ -466,6 +483,10 @@ ColumnLayout {
                 scale: m.scale,
                 transform: m.transform,
                 vrr: m.vrr,
+                cm: m.cm || "srgb",
+                bitdepth: m.bitdepth || 8,
+                sdrBrightness: Number((m.sdrBrightness || 1.0).toFixed(2)),
+                sdrSaturation: Number((m.sdrSaturation || 1.0).toFixed(2)),
                 disabled: m.disabled
             };
 
@@ -478,6 +499,10 @@ ColumnLayout {
                 const modeStr = m.width + "x" + m.height + "@" + m.refresh;
                 const posStr = Math.round(m.x) + "x" + Math.round(m.y);
                 const scaleStr = formatScaleLua(m.scale);
+                const cmVal = m.cm || "srgb";
+                const bitsVal = isHdrPreset(cmVal) ? 10 : (m.bitdepth || 8);
+                const sdrBri = Number((m.sdrBrightness || 1.0).toFixed(2));
+                const sdrSat = Number((m.sdrSaturation || 1.0).toFixed(2));
                 luaLines.push("    {");
                 luaLines.push("        output = " + JSON.stringify(m.name) + ",");
                 luaLines.push("        mode = " + JSON.stringify(modeStr) + ",");
@@ -485,6 +510,12 @@ ColumnLayout {
                 luaLines.push("        scale = " + JSON.stringify(scaleStr) + ",");
                 luaLines.push("        transform = " + (m.transform || 0) + ",");
                 luaLines.push("        vrr = " + (m.vrr || 0) + ",");
+                if (m.hdrCapable || cmVal !== "srgb" || bitsVal === 10) {
+                    luaLines.push("        bitdepth = " + bitsVal + ",");
+                    luaLines.push("        cm = " + JSON.stringify(cmVal) + ",");
+                    luaLines.push("        sdrbrightness = " + sdrBri + ",");
+                    luaLines.push("        sdrsaturation = " + sdrSat + ",");
+                }
                 luaLines.push("    },");
             }
         }
@@ -582,6 +613,23 @@ ColumnLayout {
                         ? saved.vrr
                         : (typeof r.vrr === "number" ? r.vrr : (r.vrr ? 1 : 0));
 
+                    const hdrCap = Boolean(r.hardwareDetails && r.hardwareDetails.hdr);
+                    const bt2020Cap = Boolean(r.hardwareDetails && r.hardwareDetails.bt2020);
+                    const cmPreset = (isDis && saved && saved.cm)
+                        ? saved.cm
+                        : (r.colorManagementPreset || "srgb");
+                    const fmtStr = String(r.currentFormat || "");
+                    const liveBits = (fmtStr.includes("2101010") || fmtStr.includes("16161616") || root.isHdrPreset(cmPreset)) ? 10 : 8;
+                    const bitsVal = (isDis && saved && (saved.bitdepth === 8 || saved.bitdepth === 10))
+                        ? saved.bitdepth
+                        : liveBits;
+                    const sdrBriVal = Number(((isDis && saved && typeof saved.sdrBrightness === "number")
+                        ? saved.sdrBrightness
+                        : (typeof r.sdrBrightness === "number" ? r.sdrBrightness : 1.0)).toFixed(2));
+                    const sdrSatVal = Number(((isDis && saved && typeof saved.sdrSaturation === "number")
+                        ? saved.sdrSaturation
+                        : (typeof r.sdrSaturation === "number" ? r.sdrSaturation : 1.0)).toFixed(2));
+
                     if (r.focused) focusedIdx = i;
 
                     parsed.push({
@@ -598,6 +646,12 @@ ColumnLayout {
                         transform: (isDis && saved && typeof saved.transform === "number") ? saved.transform : (r.transform || 0),
                         vrr: vrrVal,
                         vrrCapable: Boolean(r.hardwareDetails && r.hardwareDetails.vrrCapable),
+                        hdrCapable: hdrCap,
+                        bt2020Capable: bt2020Cap,
+                        cm: cmPreset,
+                        bitdepth: bitsVal,
+                        sdrBrightness: sdrBriVal,
+                        sdrSaturation: sdrSatVal,
                         focused: Boolean(r.focused),
                         resolutions: resolutions
                     });
@@ -828,10 +882,11 @@ ColumnLayout {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         text: monTile.modelData.width + "×" + monTile.modelData.height + " · " + Math.round(parseFloat(monTile.modelData.refresh)) + "Hz"
+                            + (root.isHdrPreset(monTile.modelData.cm) ? " · HDR" : "")
                         font.family: Theme.fontFamily
                         font.pixelSize: 9
                         font.bold: true
-                        color: Theme.fgDim
+                        color: root.isHdrPreset(monTile.modelData.cm) ? Theme.yellow : Theme.fgDim
                         elide: Text.ElideRight
                     }
                 }
@@ -1559,6 +1614,408 @@ ColumnLayout {
                                     root.updateSelectedMonitor((m) => {
                                         m.vrr = vrrChip.modelData.val;
                                     }, false);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- HDR & GERENCIAMENTO DE CORES (exibido apenas se o monitor suportar HDR) ---
+            Rectangle {
+                visible: root.selectedMonitor !== null
+                    && (root.selectedMonitor.hdrCapable || root.isHdrPreset(root.selectedMonitor.cm))
+                Layout.fillWidth: true
+                implicitHeight: hdrCol.implicitHeight + 24
+                radius: 12
+                color: Theme.bgDark
+                border.color: (root.selectedMonitor && root.isHdrPreset(root.selectedMonitor.cm)) ? Theme.yellow : Theme.border
+                border.width: 1
+
+                ColumnLayout {
+                    id: hdrCol
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        top: parent.top
+                        margins: 12
+                    }
+                    spacing: 10
+
+                    // Top HDR toggle row
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+
+                        Text {
+                            text: "󰃠"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 18
+                            color: (root.selectedMonitor && root.isHdrPreset(root.selectedMonitor.cm)) ? Theme.yellow : Theme.fgMuted
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 1
+
+                            RowLayout {
+                                spacing: 6
+
+                                Text {
+                                    text: "High Dynamic Range (HDR)"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                    color: Theme.fg
+                                }
+
+                                Text {
+                                    text: (root.selectedMonitor && root.selectedMonitor.bt2020Capable)
+                                        ? "· HDR10 / BT.2020"
+                                        : "· Suportado"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                    color: Theme.green
+                                }
+                            }
+
+                            Text {
+                                text: (root.selectedMonitor && root.isHdrPreset(root.selectedMonitor.cm))
+                                    ? "Ativo em 10-bit · ajuste brilho/saturação SDR abaixo"
+                                    : "Ativa saída HDR 10-bit e mapeamento de tom para desktop SDR"
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 10
+                                color: Theme.fgDim
+                            }
+                        }
+
+                        // Quick HDR master switch
+                        Rectangle {
+                            id: hdrSwitch
+                            readonly property bool isOn: root.selectedMonitor !== null && root.isHdrPreset(root.selectedMonitor.cm)
+                            implicitWidth: 38
+                            implicitHeight: 20
+                            radius: 10
+                            color: isOn ? Theme.yellow : Theme.surface
+
+                            Rectangle {
+                                width: 16
+                                height: 16
+                                radius: 8
+                                y: 2
+                                x: hdrSwitch.isOn ? 20 : 2
+                                color: hdrSwitch.isOn ? Theme.bgDark : Theme.fgMuted
+                                Behavior on x { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.updateSelectedMonitor((m) => {
+                                        if (root.isHdrPreset(m.cm)) {
+                                            m.cm = "srgb";
+                                            m.bitdepth = 8;
+                                        } else {
+                                            m.cm = "hdr";
+                                            m.bitdepth = 10;
+                                        }
+                                    }, false);
+                                }
+                            }
+                        }
+                    }
+
+                    // Color Management / HDR Mode presets
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 5
+
+                        Text {
+                            text: "Perfil de cor / Modo HDR"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 10
+                            font.bold: true
+                            color: Theme.fgDim
+                        }
+
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Repeater {
+                                model: root.cmOptions
+
+                                delegate: Rectangle {
+                                    id: cmChip
+                                    required property var modelData
+                                    readonly property bool chosen: root.selectedMonitor !== null
+                                        && (root.selectedMonitor.cm || "srgb") === modelData.val
+
+                                    implicitWidth: cmChipTxt.implicitWidth + 18
+                                    implicitHeight: 28
+                                    radius: 8
+                                    color: chosen
+                                        ? (modelData.hdr ? Theme.yellow : Theme.blue)
+                                        : (cmMouse.containsMouse ? Theme.surfaceHi : Theme.bgAlt)
+                                    border.color: chosen
+                                        ? (modelData.hdr ? Theme.yellow : Theme.blue)
+                                        : Theme.border
+                                    border.width: 1
+
+                                    Text {
+                                        id: cmChipTxt
+                                        anchors.centerIn: parent
+                                        text: cmChip.modelData.label
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 11
+                                        font.bold: cmChip.chosen
+                                        color: cmChip.chosen ? Theme.bgDark : Theme.fg
+                                    }
+
+                                    MouseArea {
+                                        id: cmMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            root.updateSelectedMonitor((m) => {
+                                                m.cm = cmChip.modelData.val;
+                                                m.bitdepth = (cmChip.modelData.val === "srgb") ? 8 : 10;
+                                            }, false);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Bitdepth selector (8-bit / 10-bit)
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 5
+
+                        Text {
+                            text: "Profundidade de cor (Bitdepth)"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 10
+                            font.bold: true
+                            color: Theme.fgDim
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Repeater {
+                                model: root.bitdepthOptions
+
+                                delegate: Rectangle {
+                                    id: bdChip
+                                    required property var modelData
+                                    readonly property bool hdrForced10: root.selectedMonitor !== null
+                                        && root.isHdrPreset(root.selectedMonitor.cm)
+                                        && modelData.val === 8
+                                    readonly property bool chosen: root.selectedMonitor !== null
+                                        && (root.selectedMonitor.bitdepth || 8) === modelData.val
+
+                                    Layout.fillWidth: true
+                                    implicitHeight: 28
+                                    radius: 8
+                                    opacity: hdrForced10 ? 0.45 : 1.0
+                                    color: chosen ? Theme.purple : (bdMouse.containsMouse && !hdrForced10 ? Theme.surfaceHi : Theme.bgAlt)
+                                    border.color: chosen ? Theme.purple : Theme.border
+                                    border.width: 1
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: bdChip.modelData.label
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 11
+                                        font.bold: bdChip.chosen
+                                        color: bdChip.chosen ? Theme.bgDark : Theme.fg
+                                    }
+
+                                    MouseArea {
+                                        id: bdMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: bdChip.hdrForced10 ? Qt.ForbiddenCursor : Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (bdChip.hdrForced10) return;
+                                            root.updateSelectedMonitor((m) => {
+                                                m.bitdepth = bdChip.modelData.val;
+                                            }, false);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // SDR Brightness & Saturation sliders (active when HDR10 / HDR EDID is selected)
+                    ColumnLayout {
+                        visible: root.selectedMonitor !== null && root.isHdrPreset(root.selectedMonitor.cm)
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        // SDR Brightness (0.50 .. 2.00)
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+
+                            RowLayout {
+                                Layout.fillWidth: true
+
+                                Text {
+                                    text: "Brilho de apps SDR em HDR"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                    color: Theme.fgMuted
+                                }
+
+                                Item { Layout.fillWidth: true }
+
+                                Text {
+                                    text: root.selectedMonitor
+                                        ? (Math.round((root.selectedMonitor.sdrBrightness || 1.0) * 100) + "%")
+                                        : "100%"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                    color: Theme.yellow
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        anchors.margins: -4
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            root.updateSelectedMonitor((m) => { m.sdrBrightness = 1.0; }, false);
+                                        }
+                                    }
+                                }
+                            }
+
+                            Item {
+                                id: sdrBriTrack
+                                Layout.fillWidth: true
+                                implicitHeight: 18
+
+                                function applyX(mx) {
+                                    const ratio = Math.max(0, Math.min(1, mx / Math.max(1, width)));
+                                    const raw = 0.50 + ratio * 1.50;
+                                    const stepped = Math.round(raw * 20) / 20;
+                                    root.updateSelectedMonitor((m) => {
+                                        m.sdrBrightness = Number(stepped.toFixed(2));
+                                    }, false);
+                                }
+
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width
+                                    height: 6
+                                    radius: 3
+                                    color: Theme.bgAlt
+
+                                    Rectangle {
+                                        readonly property real frac: root.selectedMonitor
+                                            ? Math.max(0, Math.min(1, ((root.selectedMonitor.sdrBrightness || 1.0) - 0.50) / 1.50))
+                                            : 0.333
+                                        width: parent.width * frac
+                                        height: parent.height
+                                        radius: 3
+                                        color: Theme.yellow
+                                    }
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    preventStealing: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onPressed: (ev) => sdrBriTrack.applyX(ev.x)
+                                    onPositionChanged: (ev) => { if (pressed) sdrBriTrack.applyX(ev.x); }
+                                }
+                            }
+                        }
+
+                        // SDR Saturation (0.50 .. 1.50)
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+
+                            RowLayout {
+                                Layout.fillWidth: true
+
+                                Text {
+                                    text: "Saturação de apps SDR em HDR"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                    color: Theme.fgMuted
+                                }
+
+                                Item { Layout.fillWidth: true }
+
+                                Text {
+                                    text: root.selectedMonitor
+                                        ? (Math.round((root.selectedMonitor.sdrSaturation || 1.0) * 100) + "%")
+                                        : "100%"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                    color: Theme.cyan
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        anchors.margins: -4
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            root.updateSelectedMonitor((m) => { m.sdrSaturation = 1.0; }, false);
+                                        }
+                                    }
+                                }
+                            }
+
+                            Item {
+                                id: sdrSatTrack
+                                Layout.fillWidth: true
+                                implicitHeight: 18
+
+                                function applyX(mx) {
+                                    const ratio = Math.max(0, Math.min(1, mx / Math.max(1, width)));
+                                    const raw = 0.50 + ratio * 1.00;
+                                    const stepped = Math.round(raw * 20) / 20;
+                                    root.updateSelectedMonitor((m) => {
+                                        m.sdrSaturation = Number(stepped.toFixed(2));
+                                    }, false);
+                                }
+
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width
+                                    height: 6
+                                    radius: 3
+                                    color: Theme.bgAlt
+
+                                    Rectangle {
+                                        readonly property real frac: root.selectedMonitor
+                                            ? Math.max(0, Math.min(1, ((root.selectedMonitor.sdrSaturation || 1.0) - 0.50) / 1.00))
+                                            : 0.5
+                                        width: parent.width * frac
+                                        height: parent.height
+                                        radius: 3
+                                        color: Theme.cyan
+                                    }
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    preventStealing: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onPressed: (ev) => sdrSatTrack.applyX(ev.x)
+                                    onPositionChanged: (ev) => { if (pressed) sdrSatTrack.applyX(ev.x); }
                                 }
                             }
                         }
