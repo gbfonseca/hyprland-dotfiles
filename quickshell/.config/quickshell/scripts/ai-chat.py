@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""Unified lightweight AI chat bridge for Quickshell: Antigravity CLI (agy) + Ollama."""
+"""Unified streaming AI chat bridge for Quickshell: Antigravity CLI (agy) + Ollama."""
 
 import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+
+def emit(obj: dict) -> None:
+    print(json.dumps(obj, ensure_ascii=False), flush=True)
 
 
 def find_agy() -> str | None:
@@ -53,7 +58,6 @@ def list_models() -> dict:
                 {"id": "claude-sonnet-5-5-medium", "name": "Claude Sonnet 5.5"},
             ]
 
-    # Query local Ollama daemon first, fallback to `ollama list`
     try:
         with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=2) as resp:
             data = json.loads(resp.read().decode("utf-8"))
@@ -84,68 +88,111 @@ def list_models() -> dict:
     return result
 
 
-def send_agy(prompt: str, model: str, conv_id: str) -> dict:
+def stream_agy(prompt: str, model: str, conv_id: str) -> None:
     agy_bin = find_agy()
     if not agy_bin:
-        return {"ok": False, "error": "Binário 'agy' não encontrado (~/.local/bin/agy)."}
+        emit({"type": "error", "error": "Binário 'agy' não encontrado (~/.local/bin/agy)."})
+        return
 
-    cmd = [agy_bin, "-p", prompt, "--output-format", "json", "--sandbox"]
+    cmd = [agy_bin, "-p", prompt, "--output-format", "stream-json", "--sandbox"]
     if model:
         cmd.extend(["--model", model])
     if conv_id:
         cmd.extend(["--conversation", conv_id])
 
+    start_ts = time.monotonic()
+    emit({"type": "status", "text": "Conectando..."})
+
     try:
-        proc = subprocess.run(
+        proc = subprocess.Popen(
             cmd,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            timeout=180,
-            check=False,
+            bufsize=1,
             cwd=str(Path.home()),
         )
-    except subprocess.TimeoutExpired:
-        return {"ok": False, "error": "Tempo limite atingido aguardando resposta do Antigravity."}
     except Exception as exc:
-        return {"ok": False, "error": str(exc)}
+        emit({"type": "error", "error": str(exc)})
+        return
 
-    raw = (proc.stdout or "").strip()
-    # agy --output-format json prints one JSON object (possibly after status lines)
-    parsed = None
-    for candidate in reversed(raw.splitlines()):
-        candidate = candidate.strip()
-        if candidate.startswith("{") and candidate.endswith("}"):
-            try:
-                parsed = json.loads(candidate)
-                break
-            except Exception:
-                continue
-    if parsed is None and raw.startswith("{"):
+    final_conv_id = conv_id or ""
+    final_response = ""
+    final_duration = 0.0
+    streamed_any = False
+
+    assert proc.stdout is not None
+    for raw_line in proc.stdout:
+        line = raw_line.strip()
+        if not line or not line.startswith("{"):
+            continue
         try:
-            parsed = json.loads(raw)
+            ev = json.loads(line)
         except Exception:
-            pass
+            continue
 
-    if isinstance(parsed, dict) and parsed.get("response") is not None:
-        return {
-            "ok": True,
-            "response": str(parsed.get("response", "")).strip(),
-            "conversation_id": str(parsed.get("conversation_id", conv_id or "")),
-            "duration": round(float(parsed.get("duration_seconds", 0.0) or 0.0), 1),
+        ev_type = ev.get("event", "")
+        if ev_type == "init":
+            cid = ev.get("conversation_id") or ""
+            if cid:
+                final_conv_id = cid
+                emit({"type": "init", "conversation_id": cid})
+            emit({"type": "status", "text": "Pensando..."})
+        elif ev_type == "step_update":
+            su = ev.get("step_update") or {}
+            cid = su.get("conversation_id") or ""
+            if cid and not final_conv_id:
+                final_conv_id = cid
+            step_type = su.get("step_type", "")
+            delta = su.get("text_delta") or ""
+            thinking_delta = su.get("thinking_delta") or ""
+            if thinking_delta and not streamed_any:
+                emit({"type": "status", "text": "Raciocinando..."})
+            if delta:
+                streamed_any = True
+                emit({"type": "delta", "text": delta})
+            elif step_type and step_type not in ("user_input", "agent_response"):
+                emit({"type": "status", "text": "Executando: " + step_type})
+        elif ev_type == "result":
+            res = ev.get("result") or {}
+            cid = res.get("conversation_id") or ""
+            if cid:
+                final_conv_id = cid
+            final_response = str(res.get("response", "") or "")
+            final_duration = float(res.get("duration_seconds", 0.0) or 0.0)
+            if res.get("status") not in (None, "", "SUCCESS"):
+                emit({"type": "error", "error": res.get("error") or str(res.get("status"))})
+                proc.wait()
+                return
+
+    stderr_out = proc.stderr.read().strip() if proc.stderr else ""
+    rc = proc.wait()
+
+    if not streamed_any and not final_response and rc != 0:
+        err = stderr_out or f"agy retornou código {rc}"
+        emit({"type": "error", "error": err[:360]})
+        return
+
+    elapsed = round(final_duration or (time.monotonic() - start_ts), 1)
+    emit(
+        {
+            "type": "done",
+            "conversation_id": final_conv_id,
+            "duration": elapsed,
+            "final_text": final_response.strip() if not streamed_any else "",
         }
-
-    err_msg = (proc.stderr or raw or f"agy retornou código {proc.returncode}").strip()
-    if len(err_msg) > 360:
-        err_msg = err_msg[:360] + "…"
-    return {"ok": False, "error": err_msg}
+    )
 
 
-def send_ollama(prompt: str, model: str, history_json: str) -> dict:
+def stream_ollama(prompt: str, model: str, history_json: str) -> None:
     if not model:
-        return {
-            "ok": False,
-            "error": "Nenhum modelo selecionado no Ollama. Baixe um com: ollama pull qwen2.5:3b",
-        }
+        emit(
+            {
+                "type": "error",
+                "error": "Nenhum modelo selecionado no Ollama. Baixe um com: ollama pull gpt-oss",
+            }
+        )
+        return
 
     messages = []
     try:
@@ -160,35 +207,76 @@ def send_ollama(prompt: str, model: str, history_json: str) -> dict:
         pass
     messages.append({"role": "user", "content": prompt})
 
-    body = json.dumps({"model": model, "messages": messages, "stream": False}).encode("utf-8")
+    body = json.dumps({"model": model, "messages": messages, "stream": True}).encode("utf-8")
     req = urllib.request.Request(
         "http://127.0.0.1:11434/api/chat",
         data=body,
         headers={"Content-Type": "application/json"},
         method="POST",
     )
+
+    start_ts = time.monotonic()
+    emit({"type": "status", "text": "Carregando modelo..."})
+    streamed_any = False
+    in_thinking = False
+
     try:
-        with urllib.request.urlopen(req, timeout=180) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            content = data.get("message", {}).get("content", "").strip()
-            return {"ok": True, "response": content or "(sem resposta)", "conversation_id": ""}
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            for raw_line in resp:
+                line = raw_line.decode("utf-8", errors="replace").strip()
+                if not line:
+                    continue
+                try:
+                    ev = json.loads(line)
+                except Exception:
+                    continue
+
+                if ev.get("error"):
+                    emit({"type": "error", "error": str(ev["error"])})
+                    return
+
+                msg = ev.get("message") or {}
+                thinking = msg.get("thinking") or ""
+                content = msg.get("content") or ""
+
+                if thinking and not content:
+                    if not in_thinking:
+                        in_thinking = True
+                        emit({"type": "status", "text": "Raciocinando..."})
+                if content:
+                    streamed_any = True
+                    emit({"type": "delta", "text": content})
+
+                if ev.get("done"):
+                    elapsed = round(time.monotonic() - start_ts, 1)
+                    emit(
+                        {
+                            "type": "done",
+                            "conversation_id": "",
+                            "duration": elapsed,
+                            "final_text": "" if streamed_any else "(sem resposta)",
+                        }
+                    )
+                    return
     except urllib.error.URLError:
-        return {
-            "ok": False,
-            "error": "Ollama não está rodando em localhost:11434. Inicie com: ollama serve",
-        }
+        emit(
+            {
+                "type": "error",
+                "error": "Ollama não está rodando em localhost:11434. Inicie com: ollama serve",
+            }
+        )
     except Exception as exc:
-        return {"ok": False, "error": str(exc)}
+        emit({"type": "error", "error": str(exc)})
 
 
 def main() -> int:
     if len(sys.argv) < 2:
-        print(json.dumps({"ok": False, "error": "Missing subcommand"}))
+        emit({"type": "error", "error": "Missing subcommand"})
         return 1
 
     action = sys.argv[1]
     if action == "models":
-        print(json.dumps(list_models(), ensure_ascii=False))
+        emit(list_models())
         return 0
 
     if action == "send":
@@ -199,18 +287,16 @@ def main() -> int:
         prompt = sys.argv[6] if len(sys.argv) > 6 else ""
 
         if not prompt.strip():
-            print(json.dumps({"ok": False, "error": "Prompt vazio"}))
+            emit({"type": "error", "error": "Prompt vazio"})
             return 0
 
         if provider == "ollama":
-            out = send_ollama(prompt, model, history_json)
+            stream_ollama(prompt, model, history_json)
         else:
-            out = send_agy(prompt, model, conv_id)
-
-        print(json.dumps(out, ensure_ascii=False))
+            stream_agy(prompt, model, conv_id)
         return 0
 
-    print(json.dumps({"ok": False, "error": f"Unknown subcommand: {action}"}))
+    emit({"type": "error", "error": f"Unknown subcommand: {action}"})
     return 1
 
 

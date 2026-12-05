@@ -21,6 +21,9 @@ ColumnLayout {
 
     property string conversationId: ""
     property bool busy: false
+    property bool streamHandledEnd: false
+    property string streamingText: ""
+    property string streamingStatus: "Pensando..."
     property var messages: []                // [{ role: "user"|"assistant"|"error", text, meta }]
 
     readonly property var activeModels: provider === "ollama" ? ollamaModels : agyModels
@@ -42,9 +45,29 @@ ColumnLayout {
     }
 
     function clearChat() {
+        if (busy) stopGeneration();
         messages = [];
         conversationId = "";
+        streamingText = "";
         modelDropdownOpen = false;
+    }
+
+    function stopGeneration() {
+        if (!busy) return;
+        streamHandledEnd = true;
+        sendProc.running = false;
+        const partial = streamingText.trim();
+        if (partial.length > 0) {
+            messages = messages.concat([{
+                role: "assistant",
+                text: partial,
+                meta: activeModelLabel + " · interrompido"
+            }]);
+        }
+        streamingText = "";
+        streamingStatus = "Pensando...";
+        busy = false;
+        scrollToBottomTimer.restart();
     }
 
     function copyText(str) {
@@ -86,6 +109,55 @@ ColumnLayout {
         return segs;
     }
 
+    function handleStreamLine(rawLine) {
+        const line = (rawLine || "").trim();
+        if (!line || !line.startsWith("{")) return;
+
+        let ev;
+        try {
+            ev = JSON.parse(line);
+        } catch (e) {
+            return;
+        }
+
+        if (ev.type === "init") {
+            if (ev.conversation_id) conversationId = ev.conversation_id;
+        } else if (ev.type === "status") {
+            streamingStatus = ev.text || "Pensando...";
+        } else if (ev.type === "delta") {
+            streamingStatus = "Escrevendo...";
+            streamingText += (ev.text || "");
+            scrollToBottomTimer.restart();
+        } else if (ev.type === "done") {
+            streamHandledEnd = true;
+            if (ev.conversation_id) conversationId = ev.conversation_id;
+            const finalBody = (streamingText.length > 0 ? streamingText : (ev.final_text || "")).trim();
+            const meta = activeModelLabel + (ev.duration ? (" · " + ev.duration + "s") : "");
+            if (finalBody.length > 0) {
+                messages = messages.concat([{
+                    role: "assistant",
+                    text: finalBody,
+                    meta: meta
+                }]);
+            }
+            streamingText = "";
+            streamingStatus = "Pensando...";
+            busy = false;
+            scrollToBottomTimer.restart();
+        } else if (ev.type === "error") {
+            streamHandledEnd = true;
+            messages = messages.concat([{
+                role: "error",
+                text: ev.error || "Erro desconhecido ao chamar o modelo.",
+                meta: "Erro"
+            }]);
+            streamingText = "";
+            streamingStatus = "Pensando...";
+            busy = false;
+            scrollToBottomTimer.restart();
+        }
+    }
+
     function sendPrompt(rawPrompt) {
         const p = (rawPrompt || "").trim();
         if (p.length === 0 || busy) return;
@@ -106,11 +178,15 @@ ColumnLayout {
         modelDropdownOpen = false;
         const historySnapshot = JSON.stringify(messages.filter(m => m.role === "user" || m.role === "assistant"));
         messages = messages.concat([{ role: "user", text: p, meta: "" }]);
+        streamingText = "";
+        streamingStatus = "Conectando...";
+        streamHandledEnd = false;
+        busy = true;
         scrollToBottomTimer.restart();
 
-        busy = true;
         sendProc.command = [
             "python3",
+            "-u",
             chatScript,
             "send",
             provider,
@@ -156,34 +232,23 @@ ColumnLayout {
         id: sendProc
         running: false
 
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.busy = false;
-                try {
-                    const res = JSON.parse(text.trim());
-                    if (res.ok) {
-                        if (res.conversation_id) root.conversationId = res.conversation_id;
-                        const meta = (root.provider === "ollama" ? root.activeModelLabel : root.activeModelLabel)
-                            + (res.duration ? (" · " + res.duration + "s") : "");
-                        root.messages = root.messages.concat([{
-                            role: "assistant",
-                            text: res.response || "",
-                            meta: meta
-                        }]);
-                    } else {
-                        root.messages = root.messages.concat([{
-                            role: "error",
-                            text: res.error || "Erro desconhecido ao chamar o modelo.",
-                            meta: "Erro"
-                        }]);
-                    }
-                } catch (e) {
+        stdout: SplitParser {
+            onRead: data => root.handleStreamLine(data)
+        }
+
+        onExited: {
+            if (!root.streamHandledEnd && root.busy) {
+                const leftover = root.streamingText.trim();
+                if (leftover.length > 0) {
                     root.messages = root.messages.concat([{
-                        role: "error",
-                        text: text.trim() || "Falha ao ler resposta do CLI.",
-                        meta: "Erro"
+                        role: "assistant",
+                        text: leftover,
+                        meta: root.activeModelLabel
                     }]);
                 }
+                root.streamingText = "";
+                root.streamingStatus = "Pensando...";
+                root.busy = false;
                 scrollToBottomTimer.restart();
             }
         }
@@ -196,7 +261,7 @@ ColumnLayout {
 
     Timer {
         id: scrollToBottomTimer
-        interval: 40
+        interval: 25
         repeat: false
         onTriggered: msgList.positionViewAtEnd()
     }
@@ -429,7 +494,7 @@ ColumnLayout {
                 anchors.centerIn: parent
                 visible: root.activeModels.length === 0
                 text: root.provider === "ollama"
-                    ? "Rode: ollama pull qwen2.5:3b"
+                    ? "Rode: ollama pull gpt-oss"
                     : "Nenhum modelo encontrado"
                 font.family: Theme.fontFamily
                 font.pixelSize: 11
@@ -481,7 +546,6 @@ ColumnLayout {
                     }
                     spacing: 6
 
-                    // Role / model badge header
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
@@ -525,7 +589,6 @@ ColumnLayout {
                         }
                     }
 
-                    // Rendered text + code block segments
                     Repeater {
                         model: bubble.segments
 
@@ -611,7 +674,75 @@ ColumnLayout {
                 }
             }
 
-            // Empty welcome state (matching reference screenshot!)
+            // Live streaming assistant bubble (zero delegate churn!)
+            footer: Item {
+                width: msgList.width
+                height: root.busy ? (streamBubble.implicitHeight + 10) : 0
+                visible: root.busy
+
+                Rectangle {
+                    id: streamBubble
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        top: parent.top
+                        topMargin: 10
+                    }
+                    implicitHeight: streamCol.implicitHeight + 18
+                    radius: 12
+                    color: Theme.bgAlt
+                    border.color: Theme.blue
+                    border.width: 1
+
+                    ColumnLayout {
+                        id: streamCol
+                        anchors {
+                            left: parent.left
+                            right: parent.right
+                            top: parent.top
+                            margins: 9
+                        }
+                        spacing: 6
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Rectangle {
+                                implicitWidth: stBadge.implicitWidth + 12
+                                implicitHeight: 18
+                                radius: 6
+                                color: Theme.blue
+
+                                Text {
+                                    id: stBadge
+                                    anchors.centerIn: parent
+                                    text: root.activeModelLabel + " · " + root.streamingStatus
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 9
+                                    font.bold: true
+                                    color: Theme.bgDark
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.streamingText.length > 0
+                                ? (root.streamingText + "▍")
+                                : (root.streamingStatus + "...")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 11
+                            color: root.streamingText.length > 0 ? Theme.fg : Theme.fgDim
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+            }
+
+            // Empty welcome state
             ColumnLayout {
                 anchors.centerIn: parent
                 visible: root.messages.length === 0 && !root.busy
@@ -645,47 +776,11 @@ ColumnLayout {
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: root.provider === "ollama"
-                        ? "Chat local via localhost:11434"
-                        : "Chat direto pelo agy · sem API key"
+                        ? "Streaming local via localhost:11434"
+                        : "Streaming direto pelo agy · sem API key"
                     font.family: Theme.fontFamily
                     font.pixelSize: 11
                     color: Theme.fgDim
-                }
-            }
-        }
-
-        // Thinking bar overlay at bottom of chat canvas
-        Rectangle {
-            visible: root.busy
-            anchors {
-                left: parent.left
-                right: parent.right
-                bottom: parent.bottom
-                margins: 8
-            }
-            height: 28
-            radius: 9
-            color: Theme.surface
-            border.color: Theme.blue
-            border.width: 1
-
-            RowLayout {
-                anchors.centerIn: parent
-                spacing: 6
-
-                Text {
-                    text: "󰚩"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 13
-                    color: Theme.blue
-                }
-
-                Text {
-                    text: "Pensando..."
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 11
-                    font.bold: true
-                    color: Theme.fg
                 }
             }
         }
@@ -768,7 +863,7 @@ ColumnLayout {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: chatInput.text.length === 0
-                    text: root.busy ? "Aguardando resposta..." : "Mensagem para o modelo..."
+                    text: root.busy ? (root.streamingStatus + "...") : "Mensagem para o modelo..."
                     font.family: Theme.fontFamily
                     font.pixelSize: 12
                     color: Theme.fgDim
@@ -800,27 +895,36 @@ ColumnLayout {
                 }
             }
 
+            // Send / Stop button
             Rectangle {
                 implicitWidth: 28
                 implicitHeight: 28
                 radius: 9
-                color: (!root.busy && chatInput.text.trim().length > 0) ? Theme.blue : Theme.surface
+                color: root.busy
+                    ? Theme.red
+                    : (chatInput.text.trim().length > 0 ? Theme.blue : Theme.surface)
+
+                Behavior on color { ColorAnimation { duration: 120 } }
 
                 Text {
                     anchors.centerIn: parent
-                    text: "󰁝"
+                    text: root.busy ? "󰓛" : "󰁝"
                     font.family: Theme.fontFamily
                     font.pixelSize: 15
-                    color: (!root.busy && chatInput.text.trim().length > 0) ? Theme.bgDark : Theme.fgDim
+                    color: (root.busy || chatInput.text.trim().length > 0) ? Theme.bgDark : Theme.fgDim
                 }
 
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        const txt = chatInput.text;
-                        chatInput.text = "";
-                        root.sendPrompt(txt);
+                        if (root.busy) {
+                            root.stopGeneration();
+                        } else {
+                            const txt = chatInput.text;
+                            chatInput.text = "";
+                            root.sendPrompt(txt);
+                        }
                     }
                 }
             }
