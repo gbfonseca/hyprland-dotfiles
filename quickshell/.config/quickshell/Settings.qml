@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import Quickshell.Io
 
 Scope {
     id: root
@@ -11,15 +12,48 @@ Scope {
     property real openProgress: 0.0
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     property int activeTab: 0
+    property var wallpaperList: []
 
     signal opened()
 
     readonly property var tabs: [
         { icon: "󰏘", label: "Temas" },
+        { icon: "󰸉", label: "Wallpaper" },
         { icon: "󱂬", label: "Barra" },
         { icon: "󰖲", label: "Hyprland" },
         { icon: "󰍉", label: "Launcher" }
     ]
+
+    readonly property var schemes: [
+        { id: "tonal",   label: "Tonal" },
+        { id: "vibrant", label: "Vibrante" },
+        { id: "neutral", label: "Neutro" }
+    ]
+
+    function fileNameOf(path) {
+        if (!path) return "Nenhum";
+        const idx = path.lastIndexOf("/");
+        return idx >= 0 ? path.slice(idx + 1) : path;
+    }
+
+    function scanWallpapers() {
+        if (!scanProc.running) scanProc.running = true;
+    }
+
+    function applyWallpaper(path) {
+        if (!path || path.length === 0) return;
+        Config.wallpaperPath = path;
+        Config.scheduleSave();
+        if (Config.autoThemeFromWallpaper) {
+            Theme.generateFromWallpaper(path, Config.wallpaperScheme);
+        }
+    }
+
+    function pickWallpaperFile() {
+        close();
+        pickProc.running = false;
+        pickProc.running = true;
+    }
 
     function resolveFocusedScreen() {
         const focused = Hyprland.focusedMonitor;
@@ -40,6 +74,7 @@ Scope {
         closeAnim.stop();
         openAnim.restart();
         focusTimer.restart();
+        scanWallpapers();
     }
 
     function close() {
@@ -54,6 +89,42 @@ Scope {
             close();
         } else {
             open();
+        }
+    }
+
+    Process {
+        id: scanProc
+        running: false
+        command: [
+            "sh", "-c",
+            "for d in \"$HOME/.local/share/wallpapers\" \"$HOME/Pictures\" \"$HOME/Pictures/Wallpapers\" \"$HOME/Downloads\"; do [ -d \"$d\" ] && find \"$d\" -maxdepth 2 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\); done | awk '!seen[$0]++' | head -n 36"
+        ]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = text.trim().split("\n").filter(l => l.length > 0);
+                root.wallpaperList = lines;
+            }
+        }
+    }
+
+    Process {
+        id: pickProc
+        running: false
+        command: [
+            "sh", "-c",
+            "f=$(zenity --file-selection --title='Escolher Wallpaper' --file-filter='Imagens | *.jpg *.jpeg *.png *.webp *.JPG *.PNG' 2>/dev/null); if [ -n \"$f\" ] && [ -f \"$f\" ]; then mkdir -p \"$HOME/.local/share/wallpapers\"; base=$(basename \"$f\"); dest=\"$HOME/.local/share/wallpapers/$base\"; [ \"$f\" != \"$dest\" ] && cp -f \"$f\" \"$dest\"; printf '%s' \"$dest\"; fi"
+        ]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const chosen = text.trim();
+                if (chosen.length > 0) {
+                    root.applyWallpaper(chosen);
+                }
+                root.activeTab = 1;
+                root.open();
+            }
         }
     }
 
@@ -288,8 +359,8 @@ Scope {
 
         Rectangle {
             id: modal
-            width: 720
-            height: 540
+            width: 760
+            height: 560
             anchors.centerIn: parent
             radius: 20
             color: Theme.bgDrawer
@@ -399,7 +470,10 @@ Scope {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.activeTab = tabBtn.index
+                                    onClicked: {
+                                        root.activeTab = tabBtn.index;
+                                        if (tabBtn.index === 1) root.scanWallpapers();
+                                    }
                                 }
                             }
                         }
@@ -513,6 +587,59 @@ Scope {
                                 Layout.fillWidth: true
                                 spacing: 8
 
+                                // Quick Material You generator banner
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 48
+                                    radius: 12
+                                    color: genQuickMouse.containsMouse ? Theme.surfaceHi : Theme.surface
+                                    border.color: Theme.blue
+                                    border.width: 1
+
+                                    Behavior on color { ColorAnimation { duration: 120 } }
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 14
+                                        anchors.rightMargin: 14
+                                        spacing: 10
+
+                                        Text {
+                                            text: "󰸉"
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 18
+                                            color: Theme.blue
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: Theme.extracting
+                                                ? "Extraindo cores do wallpaper..."
+                                                : "Gerar paleta dinâmica do wallpaper atual"
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                            color: Theme.fg
+                                        }
+
+                                        Text {
+                                            text: "Gerar →"
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 11
+                                            font.bold: true
+                                            color: Theme.blue
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: genQuickMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: Theme.generateFromWallpaper(Config.wallpaperPath, Config.wallpaperScheme)
+                                    }
+                                }
+
                                 Repeater {
                                     model: Theme.themes
 
@@ -607,9 +734,341 @@ Scope {
                                 }
                             }
 
-                            // === TAB 1: BARRA (end-4) ===
+                            // === TAB 1: WALLPAPER + GERADOR DE TEMA ===
                             ColumnLayout {
                                 visible: root.activeTab === 1
+                                Layout.fillWidth: true
+                                spacing: 10
+
+                                // Active wallpaper preview card
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 160
+                                    radius: 14
+                                    color: Theme.bgDark
+                                    border.color: Theme.border
+                                    border.width: 1
+                                    clip: true
+
+                                    Image {
+                                        anchors.fill: parent
+                                        source: Config.wallpaperPath ? ("file://" + Config.wallpaperPath) : ""
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        smooth: true
+                                    }
+
+                                    Rectangle {
+                                        anchors {
+                                            left: parent.left
+                                            right: parent.right
+                                            bottom: parent.bottom
+                                        }
+                                        height: 44
+                                        gradient: Gradient {
+                                            GradientStop { position: 0.0; color: "transparent" }
+                                            GradientStop { position: 1.0; color: "#cc000000" }
+                                        }
+
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 12
+                                            anchors.rightMargin: 12
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: root.fileNameOf(Config.wallpaperPath)
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 12
+                                                font.bold: true
+                                                color: "#ffffff"
+                                                elide: Text.ElideMiddle
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Scheme selector + Generate Theme button
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 54
+                                    radius: 12
+                                    color: Theme.bgAlt
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 10
+                                        anchors.rightMargin: 10
+                                        spacing: 8
+
+                                        // Scheme pills (Tonal / Vibrante / Neutro)
+                                        Repeater {
+                                            model: root.schemes
+
+                                            delegate: Rectangle {
+                                                id: schPill
+                                                required property var modelData
+                                                readonly property bool isSelected: Config.wallpaperScheme === modelData.id
+
+                                                implicitWidth: schLbl.implicitWidth + 18
+                                                implicitHeight: 32
+                                                radius: 9
+                                                color: isSelected
+                                                    ? Theme.surfaceHi
+                                                    : (schMouse.containsMouse ? Theme.surface : "transparent")
+                                                border.color: isSelected ? Theme.blue : Theme.border
+                                                border.width: 1
+
+                                                Text {
+                                                    id: schLbl
+                                                    anchors.centerIn: parent
+                                                    text: schPill.modelData.label
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 11
+                                                    font.bold: schPill.isSelected
+                                                    color: schPill.isSelected ? Theme.blue : Theme.fgMuted
+                                                }
+
+                                                MouseArea {
+                                                    id: schMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        Config.wallpaperScheme = schPill.modelData.id;
+                                                        Config.scheduleSave();
+                                                        if (Theme.currentId === "wallpaper") {
+                                                            Theme.generateFromWallpaper(Config.wallpaperPath, Config.wallpaperScheme);
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        Item { Layout.fillWidth: true }
+
+                                        // Primary CTA: Generate theme from wallpaper
+                                        Rectangle {
+                                            implicitWidth: genRow.implicitWidth + 22
+                                            implicitHeight: 34
+                                            radius: 10
+                                            color: genBtnMouse.containsMouse ? Theme.purple : Theme.blue
+
+                                            Behavior on color { ColorAnimation { duration: 120 } }
+
+                                            RowLayout {
+                                                id: genRow
+                                                anchors.centerIn: parent
+                                                spacing: 6
+
+                                                Text {
+                                                    text: "󰏘"
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 14
+                                                    color: Theme.bgDark
+                                                }
+
+                                                Text {
+                                                    text: Theme.extracting ? "Gerando..." : "Gerar tema"
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                    color: Theme.bgDark
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                id: genBtnMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: Theme.generateFromWallpaper(Config.wallpaperPath, Config.wallpaperScheme)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                SettingSwitch {
+                                    label: "Gerar tema automaticamente ao trocar wallpaper"
+                                    sublabel: "Extrai e aplica as cores estilo Material You na hora"
+                                    checked: Config.autoThemeFromWallpaper
+                                    onToggled: (v) => { Config.autoThemeFromWallpaper = v; Config.scheduleSave(); }
+                                }
+
+                                // Gallery actions
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Rectangle {
+                                        implicitWidth: pickRow.implicitWidth + 20
+                                        implicitHeight: 34
+                                        radius: 10
+                                        color: pickBtnMouse.containsMouse ? Theme.surfaceHi : Theme.surface
+                                        border.color: Theme.border
+                                        border.width: 1
+
+                                        RowLayout {
+                                            id: pickRow
+                                            anchors.centerIn: parent
+                                            spacing: 6
+
+                                            Text {
+                                                text: "󰉋"
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 14
+                                                color: Theme.cyan
+                                            }
+
+                                            Text {
+                                                text: "Escolher arquivo..."
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 12
+                                                color: Theme.fg
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            id: pickBtnMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.pickWallpaperFile()
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        implicitWidth: refLbl.implicitWidth + 20
+                                        implicitHeight: 34
+                                        radius: 10
+                                        color: refMouse.containsMouse ? Theme.surfaceHi : Theme.bgAlt
+                                        border.color: Theme.border
+                                        border.width: 1
+
+                                        Text {
+                                            id: refLbl
+                                            anchors.centerIn: parent
+                                            text: "󰑐 Atualizar"
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 11
+                                            color: Theme.fgMuted
+                                        }
+
+                                        MouseArea {
+                                            id: refMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.scanWallpapers()
+                                        }
+                                    }
+
+                                    Item { Layout.fillWidth: true }
+
+                                    Text {
+                                        text: root.wallpaperList.length + " imagens"
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 11
+                                        color: Theme.fgDim
+                                    }
+                                }
+
+                                // Thumbnail Grid
+                                GridLayout {
+                                    Layout.fillWidth: true
+                                    columns: 3
+                                    columnSpacing: 8
+                                    rowSpacing: 8
+
+                                    Repeater {
+                                        model: root.wallpaperList
+
+                                        delegate: Rectangle {
+                                            id: thumb
+                                            required property string modelData
+                                            readonly property bool isCurrent: Config.wallpaperPath === modelData
+
+                                            Layout.fillWidth: true
+                                            implicitHeight: 92
+                                            radius: 10
+                                            color: Theme.bgDark
+                                            border.color: isCurrent
+                                                ? Theme.blue
+                                                : (thumbMouse.containsMouse ? Theme.fgMuted : Theme.border)
+                                            border.width: isCurrent ? 2 : 1
+                                            clip: true
+
+                                            Image {
+                                                anchors.fill: parent
+                                                anchors.margins: thumb.isCurrent ? 2 : 1
+                                                source: "file://" + thumb.modelData
+                                                sourceSize.width: 240
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                                smooth: true
+                                            }
+
+                                            Rectangle {
+                                                visible: thumb.isCurrent
+                                                anchors {
+                                                    top: parent.top
+                                                    right: parent.right
+                                                    margins: 6
+                                                }
+                                                width: 20
+                                                height: 20
+                                                radius: 10
+                                                color: Theme.blue
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: "󰄬"
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 12
+                                                    color: Theme.bgDark
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                anchors {
+                                                    left: parent.left
+                                                    right: parent.right
+                                                    bottom: parent.bottom
+                                                }
+                                                height: 22
+                                                color: "#aa16161e"
+
+                                                Text {
+                                                    anchors {
+                                                        verticalCenter: parent.verticalCenter
+                                                        left: parent.left
+                                                        right: parent.right
+                                                        leftMargin: 6
+                                                        rightMargin: 6
+                                                    }
+                                                    text: root.fileNameOf(thumb.modelData)
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 9
+                                                    color: "#e6e6f0"
+                                                    elide: Text.ElideMiddle
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                id: thumbMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: root.applyWallpaper(thumb.modelData)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // === TAB 2: BARRA (end-4) ===
+                            ColumnLayout {
+                                visible: root.activeTab === 2
                                 Layout.fillWidth: true
                                 spacing: 8
 
@@ -707,9 +1166,9 @@ Scope {
                                 }
                             }
 
-                            // === TAB 2: HYPRLAND ===
+                            // === TAB 3: HYPRLAND ===
                             ColumnLayout {
-                                visible: root.activeTab === 2
+                                visible: root.activeTab === 3
                                 Layout.fillWidth: true
                                 spacing: 8
 
@@ -785,9 +1244,9 @@ Scope {
                                 }
                             }
 
-                            // === TAB 3: LAUNCHER ===
+                            // === TAB 4: LAUNCHER ===
                             ColumnLayout {
-                                visible: root.activeTab === 3
+                                visible: root.activeTab === 4
                                 Layout.fillWidth: true
                                 spacing: 8
 

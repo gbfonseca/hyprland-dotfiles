@@ -9,9 +9,22 @@ Scope {
 
     readonly property string stateDir: Quickshell.env("HOME") + "/.local/state/dotfiles-theme"
     readonly property string stateFile: stateDir + "/current"
+    readonly property string dynamicThemeFile: stateDir + "/wallpaper-theme.json"
+    readonly property string extractorScript: Quickshell.env("HOME") + "/.config/quickshell/scripts/extract-theme.py"
 
     property string currentId: "tokyo-night"
-    property var themes: [defaultTheme]
+    property var staticThemes: [defaultTheme]
+    property var dynamicTheme: null
+    property bool extracting: false
+
+    readonly property var themes: {
+        const list = [];
+        if (dynamicTheme) list.push(dynamicTheme);
+        for (let i = 0; i < staticThemes.length; i++) {
+            list.push(staticThemes[i]);
+        }
+        return list;
+    }
 
     readonly property var defaultTheme: ({
         id: "tokyo-night",
@@ -56,10 +69,23 @@ Scope {
             if (!raw || raw.trim().length === 0) return;
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed) && parsed.length > 0) {
-                themes = parsed;
+                staticThemes = parsed;
             }
         } catch (e) {
             console.warn("Theme: failed to parse themes.json:", e);
+        }
+    }
+
+    function loadDynamicTheme() {
+        try {
+            const raw = wallThemeFile.text();
+            if (!raw || raw.trim().length === 0) return;
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.id === "wallpaper" && parsed.bg) {
+                dynamicTheme = parsed;
+            }
+        } catch (e) {
+            // Optional file, ignore if not yet generated
         }
     }
 
@@ -113,6 +139,15 @@ Scope {
         return true;
     }
 
+    function generateFromWallpaper(imgPath, scheme) {
+        if (!imgPath || imgPath.length === 0) return;
+        const mode = scheme || "tonal";
+        extracting = true;
+        extractProc.command = ["python3", extractorScript, imgPath, mode];
+        extractProc.running = false;
+        extractProc.running = true;
+    }
+
     function nextTheme() {
         if (themes.length === 0) return;
         let idx = 0;
@@ -135,6 +170,15 @@ Scope {
     }
 
     FileView {
+        id: wallThemeFile
+        path: root.dynamicThemeFile
+        blockLoading: true
+        watchChanges: true
+        onLoaded: root.loadDynamicTheme()
+        onFileChanged: reload()
+    }
+
+    FileView {
         id: currentThemeFile
         path: root.stateFile
         blockLoading: true
@@ -148,8 +192,29 @@ Scope {
         running: false
     }
 
+    Process {
+        id: extractProc
+        running: false
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.extracting = false;
+                try {
+                    const parsed = JSON.parse(text.trim());
+                    if (parsed && parsed.id === "wallpaper" && parsed.bg) {
+                        root.dynamicTheme = parsed;
+                        root.currentId = "wallpaper";
+                    }
+                } catch (e) {
+                    console.warn("Theme: failed to parse extracted wallpaper palette:", e);
+                }
+            }
+        }
+    }
+
     Component.onCompleted: {
         loadCatalog();
+        loadDynamicTheme();
         loadSavedId();
     }
 
@@ -179,7 +244,7 @@ Scope {
     readonly property int fontSize:      13
     readonly property int iconSize:      16
 
-    // Vertical Caelestia-style bar geometry
+    // Bar geometry defaults
     readonly property int barWidth:      44
     readonly property int barMargin:     8
     readonly property int barRadius:     16

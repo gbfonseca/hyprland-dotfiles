@@ -14,6 +14,8 @@ Scope {
 
     // --- Wallpaper ---
     property string wallpaperPath: Quickshell.env("HOME") + "/.local/share/wallpapers/macos-catalina.jpg"
+    property bool autoThemeFromWallpaper: false
+    property string wallpaperScheme: "tonal"   // "tonal" | "vibrant" | "neutral"
 
     // --- Bar settings (end-4 top bar) ---
     property bool barFloating: true
@@ -48,6 +50,8 @@ Scope {
     function applyObject(obj) {
         if (!obj || typeof obj !== "object") return;
         if (typeof obj.wallpaperPath === "string") wallpaperPath = obj.wallpaperPath;
+        if (typeof obj.autoThemeFromWallpaper === "boolean") autoThemeFromWallpaper = obj.autoThemeFromWallpaper;
+        if (typeof obj.wallpaperScheme === "string") wallpaperScheme = obj.wallpaperScheme;
         if (typeof obj.barFloating === "boolean") barFloating = obj.barFloating;
         if (typeof obj.barHeight === "number") barHeight = Math.max(30, Math.min(48, Math.round(obj.barHeight)));
         if (typeof obj.barOpacity === "number") barOpacity = Math.max(0.65, Math.min(1.0, obj.barOpacity));
@@ -79,6 +83,8 @@ Scope {
     function toPlainObject() {
         return {
             wallpaperPath: wallpaperPath,
+            autoThemeFromWallpaper: autoThemeFromWallpaper,
+            wallpaperScheme: wallpaperScheme,
             barFloating: barFloating,
             barHeight: barHeight,
             barOpacity: Number(barOpacity.toFixed(2)),

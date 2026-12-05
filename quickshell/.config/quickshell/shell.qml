@@ -74,6 +74,9 @@ ShellRoot {
         function set(id: string): void { Theme.setTheme(id); }
         function next(): void { Theme.nextTheme(); }
         function current(): string { return Theme.currentId; }
+        function generate(scheme: string): void {
+            Theme.generateFromWallpaper(Config.wallpaperPath, scheme || Config.wallpaperScheme);
+        }
     }
 
     IpcHandler {
@@ -104,6 +107,9 @@ ShellRoot {
         function set(path: string): void {
             Config.wallpaperPath = path;
             Config.scheduleSave();
+            if (Config.autoThemeFromWallpaper) {
+                Theme.generateFromWallpaper(path, Config.wallpaperScheme);
+            }
         }
         function current(): string {
             return Config.wallpaperPath;
