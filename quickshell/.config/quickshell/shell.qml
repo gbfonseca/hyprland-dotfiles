@@ -12,6 +12,7 @@ ShellRoot {
             settings.close();
             rightSidebar.close();
             mediaPlayer.close();
+            systemMonitor.close();
             powerMenu.close();
         }
     }
@@ -23,6 +24,7 @@ ShellRoot {
             settings.close();
             rightSidebar.close();
             mediaPlayer.close();
+            systemMonitor.close();
             powerMenu.close();
         }
     }
@@ -34,6 +36,7 @@ ShellRoot {
             themePicker.close();
             rightSidebar.close();
             mediaPlayer.close();
+            systemMonitor.close();
             powerMenu.close();
         }
     }
@@ -52,6 +55,7 @@ ShellRoot {
             themePicker.close();
             settings.close();
             mediaPlayer.close();
+            systemMonitor.close();
             powerMenu.close();
         }
     }
@@ -63,6 +67,19 @@ ShellRoot {
             themePicker.close();
             settings.close();
             rightSidebar.close();
+            systemMonitor.close();
+            powerMenu.close();
+        }
+    }
+
+    SystemMonitor {
+        id: systemMonitor
+        onOpened: {
+            launcher.close();
+            themePicker.close();
+            settings.close();
+            rightSidebar.close();
+            mediaPlayer.close();
             powerMenu.close();
         }
     }
@@ -75,6 +92,7 @@ ShellRoot {
             settings.close();
             rightSidebar.close();
             mediaPlayer.close();
+            systemMonitor.close();
         }
     }
 
@@ -125,6 +143,13 @@ ShellRoot {
         function toggle(): void { mediaPlayer.toggle(); }
         function open(): void { mediaPlayer.open(); }
         function close(): void { mediaPlayer.close(); }
+    }
+
+    IpcHandler {
+        target: "sysmon"
+        function toggle(): void { systemMonitor.toggleAt(null, -1); }
+        function open(): void { systemMonitor.openAt(null, -1); }
+        function close(): void { systemMonitor.close(); }
     }
 
     IpcHandler {
@@ -190,6 +215,7 @@ ShellRoot {
             powerMenuController: powerMenu
             rightSidebarController: rightSidebar
             mediaPlayerController: mediaPlayer
+            systemMonitorController: systemMonitor
         }
     }
 }

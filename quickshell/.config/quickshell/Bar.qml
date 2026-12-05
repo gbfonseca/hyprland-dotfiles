@@ -15,6 +15,7 @@ PanelWindow {
     required property var powerMenuController
     required property var rightSidebarController
     required property var mediaPlayerController
+    required property var systemMonitorController
     readonly property var hyprMonitor: Hyprland.monitorFor(screen)
 
     readonly property bool isVertical: Config.barVariant === "vertical"
@@ -162,6 +163,8 @@ PanelWindow {
 
                 Resources {
                     visible: Config.showResources
+                    parentWindow: barWindow
+                    systemMonitorController: barWindow.systemMonitorController
                 }
 
                 Rectangle {
