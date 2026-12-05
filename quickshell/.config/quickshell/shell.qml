@@ -125,6 +125,7 @@ ShellRoot {
         function toggle(): void { settings.toggle(); }
         function open(): void { settings.open(); }
         function audio(): void { settings.open(6); }
+        function monitors(): void { settings.open(7); }
         function close(): void { settings.close(); }
     }
 

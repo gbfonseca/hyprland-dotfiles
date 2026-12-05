@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Pipewire
+import "components"
 
 Scope {
     id: root
@@ -25,7 +26,8 @@ Scope {
         { icon: "󰖲", label: "Hyprland" },
         { icon: "󰍉", label: "Launcher" },
         { icon: "󱐋", label: "Energia" },
-        { icon: "󰓃", label: "Áudio" }
+        { icon: "󰓃", label: "Áudio" },
+        { icon: "󰍹", label: "Monitores" }
     ]
 
     readonly property var audioSinks: {
@@ -132,6 +134,7 @@ Scope {
         focusTimer.restart();
         scanWallpapers();
         if (!powerCheckProc.running) powerCheckProc.running = true;
+        if (activeTab === 7) monitorsPanel.refreshMonitors();
     }
 
     function close() {
@@ -563,7 +566,9 @@ Scope {
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
                                         root.activeTab = tabBtn.index;
+                                        flick.contentY = 0;
                                         if (tabBtn.index === 1) root.scanWallpapers();
+                                        if (tabBtn.index === 7 && !monitorsPanel.dirty) monitorsPanel.refreshMonitors();
                                     }
                                 }
                             }
@@ -666,6 +671,7 @@ Scope {
                         contentWidth: width
                         contentHeight: pageStack.implicitHeight
                         boundsBehavior: Flickable.StopAtBounds
+                        interactive: !monitorsPanel.isDragging
 
                         ColumnLayout {
                             id: pageStack
@@ -1948,6 +1954,12 @@ Scope {
                                         }
                                     }
                                 }
+                            }
+
+                            // === TAB 7: MONITORES ===
+                            MonitorsSettings {
+                                id: monitorsPanel
+                                visible: root.activeTab === 7
                             }
                         }
                     }

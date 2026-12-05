@@ -15,7 +15,7 @@ Configuração modular, leve e personalizada para **Hyprland (Lua API — v0.57+
   - **AI Chat:** streaming de tokens em tempo real com **Antigravity CLI (`agy`)** (sem API key) e **Ollama** local, preservação de contexto ao alternar provedores, renderização de Markdown e syntax highlighting multi-linguagem com numeração de linhas e cópia em 1 clique.
 - **Player de Mídia (MPRIS) + Letras sincronizadas** (`lrclib.net` com cache local).
 - **Notificações nativas (toasts)**, **OSD flutuante de volume**, **Menu de Sessão/Energia**, **`hyprlock`** e login via **`greetd` + `regreet`**.
-- **Painel visual de Configurações (`Super + I`)** com persistência em `~/.local/state/dotfiles-theme/` (sem sujar o Git).
+- **Painel visual de Configurações (`Super + I`)** cobrindo Temas, Wallpaper, Barra, Hyprland, Launcher, Energia/Idle, troca de saída de Áudio (PipeWire) e layout interativo de Monitores por arrastar e soltar (resolução, refresh rate, escala, rotação e VRR), com persistência em `~/.local/state/dotfiles-theme/` (sem sujar o Git).
 
 ## Estrutura
 
