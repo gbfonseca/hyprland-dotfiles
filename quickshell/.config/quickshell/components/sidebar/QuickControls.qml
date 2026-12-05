@@ -54,7 +54,7 @@ ColumnLayout {
         running: false
         command: [
             "sh", "-c",
-            "awk '{m=int($1/60); h=int(m/60); rm=m%60; if(h>0) printf \"UP:%dh %dm\\n\",h,rm; else printf \"UP:%dm\\n\",rm}' /proc/uptime; " +
+            "printf 'UPSEC:%s\\n' \"$(cut -d. -f1 /proc/uptime)\"; " +
             "echo \"WIFI:$(nmcli radio wifi 2>/dev/null || echo disabled)\"; " +
             "echo \"ETH:$(nmcli -t -f TYPE,STATE device 2>/dev/null | grep -q '^ethernet:connected' && echo yes || echo no)\"; " +
             "echo \"BT:$(bluetoothctl show 2>/dev/null | awk '/Powered:/ {print $2; exit}')\"; " +
@@ -67,8 +67,12 @@ ColumnLayout {
                 let ethConnected = false;
                 for (let i = 0; i < lines.length; i++) {
                     const line = lines[i];
-                    if (line.startsWith("UP:")) {
-                        root.uptimeText = "Up " + line.slice(3).trim();
+                    if (line.startsWith("UPSEC:")) {
+                        const secs = parseInt(line.slice(6).trim(), 10) || 0;
+                        const totalMin = Math.floor(secs / 60);
+                        const hours = Math.floor(totalMin / 60);
+                        const mins = totalMin % 60;
+                        root.uptimeText = hours > 0 ? ("Up " + hours + "h " + mins + "m") : ("Up " + mins + "m");
                     } else if (line.startsWith("WIFI:")) {
                         root.wifiEnabled = (line.slice(5).trim() === "enabled");
                     } else if (line.startsWith("ETH:")) {

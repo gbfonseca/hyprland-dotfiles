@@ -113,10 +113,10 @@ Scope {
 
         color: "transparent"
 
-        // Dim backdrop — click outside to close
+        // Subtle click-catcher backdrop (no blur, keeps desktop crisp)
         Rectangle {
             anchors.fill: parent
-            color: "#5516161e"
+            color: "#1a000000"
             opacity: root.openProgress
 
             MouseArea {
@@ -125,10 +125,10 @@ Scope {
             }
         }
 
-        // Right Sidebar Container (end-4 style)
+        // Right Sidebar Container (end-4 style, crisp solid surface)
         Rectangle {
             id: sidebar
-            width: 416
+            width: 420
 
             anchors {
                 top: parent.top
@@ -140,7 +140,7 @@ Scope {
             }
 
             radius: 22
-            color: Theme.bgDrawer
+            color: Theme.bg
             border.color: Theme.border
             border.width: 1
             clip: true
@@ -405,20 +405,24 @@ Scope {
                 // --- BOTTOM: Tabbed Calendar / To-Do / Timer Card (end-4 layout!) ---
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: 262
+                    implicitHeight: 274
                     radius: 16
                     color: Theme.bgDark
                     border.color: Theme.border
                     border.width: 1
+                    clip: true
 
                     RowLayout {
                         anchors.fill: parent
                         anchors.margins: 10
                         spacing: 10
 
-                        // Left vertical icon tab rail (matching Image 1!)
+                        // Left vertical icon tab rail (fixed 66px width!)
                         ColumnLayout {
-                            Layout.preferredWidth: 62
+                            Layout.fillWidth: false
+                            Layout.minimumWidth: 66
+                            Layout.preferredWidth: 66
+                            Layout.maximumWidth: 66
                             Layout.fillHeight: true
                             spacing: 6
 

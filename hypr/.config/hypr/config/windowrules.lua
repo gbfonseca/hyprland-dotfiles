@@ -91,11 +91,11 @@ hl.window_rule({
     no_focus = true,
 })
 
--- Quickshell layers blur
+-- Quickshell bar & OSD blur (keep full-screen overlays crisp without blurring desktop behind)
 hl.layer_rule({
     name = "quickshell-layers",
     match = {
-        namespace = "^quickshell:(bar|launcher|theme-picker|settings|notifications|osd|powermenu|sidebar)$",
+        namespace = "^quickshell:(bar|osd|notifications)$",
     },
     blur         = true,
     ignore_alpha = 0.2,
