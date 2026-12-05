@@ -139,13 +139,18 @@ Scope {
                     border.width: 1
                     clip: true
 
+                    // Inset rounded urgency accent pill (stays cleanly inside rounded corners)
                     Rectangle {
                         anchors {
                             left: parent.left
+                            leftMargin: 6
                             top: parent.top
                             bottom: parent.bottom
+                            topMargin: 10
+                            bottomMargin: 10
                         }
-                        width: 4
+                        width: 3
+                        radius: 2
                         color: toastCard.isCritical ? Theme.red : Theme.blue
                     }
 
@@ -163,7 +168,7 @@ Scope {
                             left: parent.left
                             right: parent.right
                             top: parent.top
-                            leftMargin: 14
+                            leftMargin: 16
                             rightMargin: 12
                             topMargin: 10
                         }
