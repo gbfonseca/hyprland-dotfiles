@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch synced (LRC) or plain lyrics from lrclib.net with local disk cache."""
+"""Fetch synced (LRC) or plain lyrics from lrclib.net with duration matching & local cache."""
 
 import hashlib
 import json
@@ -20,7 +20,6 @@ NOISE_RE = re.compile(
 def clean_title(title: str, artist: str) -> tuple[str, str]:
     t = NOISE_RE.sub("", title or "").strip()
     a = (artist or "").strip()
-    # Handle YouTube-style "Artist - Track" titles when artist is generic or empty
     if " - " in t and (not a or "youtube" in a.lower() or "topic" in a.lower() or "vevo" in a.lower()):
         parts = t.split(" - ", 1)
         a = parts[0].strip()
@@ -35,7 +34,6 @@ def parse_lrc(lrc_text: str) -> list[dict]:
         matches = list(LRC_RE.finditer(raw))
         if not matches:
             continue
-        # Handle multi-timestamp lines like [00:12.00][01:02.00] Chorus
         text = matches[-1].group(3).strip()
         for m in matches:
             mins = int(m.group(1))
@@ -57,13 +55,25 @@ def http_get_json(url: str) -> dict | list | None:
         return None
 
 
+def pick_best_candidate(items: list, duration: float | None) -> dict | None:
+    valid = [it for it in items if isinstance(it, dict)]
+    if not valid:
+        return None
+    synced = [it for it in valid if it.get("syncedLyrics")]
+    pool = synced if synced else valid
+    if duration and duration > 0:
+        pool.sort(key=lambda it: abs(float(it.get("duration") or 0) - duration))
+    return pool[0]
+
+
 def fetch_lyrics(title: str, artist: str, duration: float | None = None) -> dict:
     clean_t, clean_a = clean_title(title, artist)
     if not clean_t:
-        return {"synced": False, "lines": []}
+        return {"synced": False, "duration": 0, "lines": []}
 
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha256(f"{clean_a.lower()}::{clean_t.lower()}".encode()).hexdigest()[:24]
+    dur_key = str(int(round(duration))) if (duration and duration > 0) else "0"
+    key = hashlib.sha256(f"v2::{clean_a.lower()}::{clean_t.lower()}::{dur_key}".encode()).hexdigest()[:24]
     cache_file = CACHE_DIR / f"{key}.json"
     if cache_file.is_file():
         try:
@@ -85,17 +95,16 @@ def fetch_lyrics(title: str, artist: str, duration: float | None = None) -> dict
         q = f"{clean_a} {clean_t}".strip() if clean_a else clean_t
         url = "https://lrclib.net/api/search?" + urllib.parse.urlencode({"q": q})
         items = http_get_json(url)
-        if isinstance(items, list) and items:
-            # Prefer entries with syncedLyrics
-            with_sync = [it for it in items if isinstance(it, dict) and it.get("syncedLyrics")]
-            result = with_sync[0] if with_sync else items[0]
+        if isinstance(items, list):
+            result = pick_best_candidate(items, duration)
 
-    payload = {"synced": False, "lines": []}
+    payload = {"synced": False, "duration": 0, "lines": []}
     if isinstance(result, dict):
+        track_dur = float(result.get("duration") or 0)
         if result.get("syncedLyrics"):
             parsed = parse_lrc(result["syncedLyrics"])
             if parsed:
-                payload = {"synced": True, "lines": parsed}
+                payload = {"synced": True, "duration": round(track_dur, 1), "lines": parsed}
         elif result.get("plainLyrics"):
             plain = [
                 {"t": -1, "text": ln.strip()}
@@ -103,7 +112,7 @@ def fetch_lyrics(title: str, artist: str, duration: float | None = None) -> dict
                 if ln.strip()
             ]
             if plain:
-                payload = {"synced": False, "lines": plain}
+                payload = {"synced": False, "duration": round(track_dur, 1), "lines": plain}
 
     try:
         cache_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")

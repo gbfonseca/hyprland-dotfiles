@@ -18,9 +18,15 @@ Scope {
     property string loadedTrackKey: ""
     property bool loadingLyrics: false
     property bool lyricsSynced: false
+    property real lyricsDuration: 0.0
     property var lyricsLines: []
+
+    // Timing state (supports real MPRIS position + local clock fallback for Firefox)
     property real currentPosSec: 0.0
     property real totalLenSec: 0.0
+    property real lastMprisPos: -1.0
+    property real lyricOffsetSec: 0.0
+    property bool usingLocalClock: false
 
     signal opened()
 
@@ -46,7 +52,7 @@ Scope {
     readonly property int activeLyricIndex: {
         if (!lyricsSynced || lyricsLines.length === 0) return -1;
         let idx = -1;
-        const pos = currentPosSec + 0.35;
+        const pos = currentPosSec + lyricOffsetSec + 0.25;
         for (let i = 0; i < lyricsLines.length; i++) {
             if (lyricsLines[i].t <= pos) idx = i;
             else break;
@@ -66,20 +72,59 @@ Scope {
         return m + ":" + (r < 10 ? "0" : "") + r;
     }
 
-    function syncPosition() {
+    function syncPosition(dtSec) {
         if (!player) {
             currentPosSec = 0;
             totalLenSec = 0;
+            usingLocalClock = false;
             return;
         }
-        currentPosSec = normalizeSeconds(player.position);
-        totalLenSec = normalizeSeconds(player.length);
+
+        const rawLen = normalizeSeconds(player.length);
+        totalLenSec = rawLen > 0 ? rawLen : lyricsDuration;
+
+        const mprisPos = normalizeSeconds(player.position);
+        const hasRealMprisPos = (rawLen > 0) || (mprisPos > 0.05);
+
+        if (hasRealMprisPos) {
+            usingLocalClock = false;
+            if (Math.abs(mprisPos - lastMprisPos) > 0.01) {
+                // MPRIS pushed a fresh timestamp
+                lastMprisPos = mprisPos;
+                currentPosSec = mprisPos;
+            } else if (isPlaying && dtSec > 0) {
+                // Smooth local interpolation between MPRIS updates
+                currentPosSec = totalLenSec > 0
+                    ? Math.min(totalLenSec, currentPosSec + dtSec)
+                    : (currentPosSec + dtSec);
+            }
+        } else {
+            // Firefox MPRIS fallback (reports Position=0 and no length): advance local clock
+            usingLocalClock = true;
+            if (isPlaying && dtSec > 0) {
+                currentPosSec = totalLenSec > 0
+                    ? Math.min(totalLenSec, currentPosSec + dtSec)
+                    : (currentPosSec + dtSec);
+            }
+        }
+    }
+
+    function seekToSeconds(targetSec) {
+        const clamped = totalLenSec > 0
+            ? Math.max(0, Math.min(totalLenSec, targetSec))
+            : Math.max(0, targetSec);
+        currentPosSec = clamped;
+        if (player && player.canSeek && !usingLocalClock) {
+            player.position = (player.length > 100000) ? (clamped * 1000000) : clamped;
+            lastMprisPos = clamped;
+        }
     }
 
     function maybeFetchLyrics() {
         if (!showLyrics || trackTitle.length === 0) {
             lyricsLines = [];
             lyricsSynced = false;
+            lyricsDuration = 0;
             loadedTrackKey = "";
             return;
         }
@@ -88,7 +133,9 @@ Scope {
         loadingLyrics = true;
         lyricsLines = [];
         lyricsSynced = false;
-        const durArg = totalLenSec > 0 ? String(Math.round(totalLenSec)) : "";
+        lyricsDuration = 0;
+        const mprisLen = player ? normalizeSeconds(player.length) : 0;
+        const durArg = mprisLen > 0 ? String(Math.round(mprisLen)) : "";
         lyricsProc.command = ["python3", lyricsScript, trackTitle, trackArtist, durArg];
         lyricsProc.running = false;
         lyricsProc.running = true;
@@ -112,7 +159,7 @@ Scope {
         isOpen = true;
         closeAnim.stop();
         openAnim.restart();
-        syncPosition();
+        syncPosition(0);
         maybeFetchLyrics();
         focusTimer.restart();
     }
@@ -129,27 +176,13 @@ Scope {
         else open();
     }
 
-    function playPause() {
-        if (player) player.togglePlaying();
-    }
-
-    function nextTrack() {
-        if (player) player.next();
-    }
-
-    function previousTrack() {
-        if (player) player.previous();
-    }
-
-    function stopPlayback() {
-        if (player) {
-            if (typeof player.pause === "function") player.pause();
-            else if (isPlaying) player.togglePlaying();
-        }
-    }
-
+    // Reset clock immediately whenever a new track starts (even if popup is closed!)
     onTrackKeyChanged: {
-        syncPosition();
+        currentPosSec = 0;
+        lastMprisPos = -1;
+        lyricOffsetSec = 0;
+        lyricsDuration = 0;
+        syncPosition(0);
         if (isOpen) maybeFetchLyrics();
     }
 
@@ -159,15 +192,16 @@ Scope {
         }
     }
 
+    // Keep ticking whenever a player is actively playing so local clock stays synced across track changes
     Timer {
-        interval: 400
-        running: root.isOpen && root.player !== null
+        interval: 250
+        running: root.player !== null && (root.isPlaying || root.isOpen)
         repeat: true
         onTriggered: {
-            if (root.player && root.isPlaying) {
+            if (root.player && root.isPlaying && !root.usingLocalClock) {
                 root.player.positionChanged();
             }
-            root.syncPosition();
+            root.syncPosition(0.25);
         }
     }
 
@@ -182,11 +216,14 @@ Scope {
                     const parsed = JSON.parse(text.trim());
                     if (parsed && Array.isArray(parsed.lines)) {
                         root.lyricsSynced = !!parsed.synced;
+                        root.lyricsDuration = Number(parsed.duration || 0);
                         root.lyricsLines = parsed.lines;
+                        root.syncPosition(0);
                     }
                 } catch (e) {
                     root.lyricsLines = [];
                     root.lyricsSynced = false;
+                    root.lyricsDuration = 0;
                 }
             }
         }
@@ -249,9 +286,9 @@ Scope {
 
         Rectangle {
             id: card
-            width: 420
+            width: 430
             height: root.player
-                ? (root.showLyrics ? 410 : 168)
+                ? (root.showLyrics ? 430 : 168)
                 : 120
 
             anchors {
@@ -316,10 +353,10 @@ Scope {
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 14
-                spacing: 12
+                spacing: 10
                 visible: root.player !== null
 
-                // Multi-player selector bar (shown only if >1 player active)
+                // Multi-player selector bar
                 RowLayout {
                     Layout.fillWidth: true
                     visible: root.players.length > 1
@@ -360,15 +397,14 @@ Scope {
                     Item { Layout.fillWidth: true }
                 }
 
-                // --- TOP PLAYER HEADER (end-4 style) ---
+                // --- TOP PLAYER HEADER ---
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 14
 
-                    // Rounded Album Art
                     Rectangle {
-                        Layout.preferredWidth: 92
-                        Layout.preferredHeight: 92
+                        Layout.preferredWidth: 90
+                        Layout.preferredHeight: 90
                         radius: 14
                         color: Theme.bgDark
                         border.color: Theme.border
@@ -426,7 +462,6 @@ Scope {
                                 }
                             }
 
-                            // Big circular Play/Pause pill (end-4 signature!)
                             Rectangle {
                                 implicitWidth: 40
                                 implicitHeight: 40
@@ -453,15 +488,13 @@ Scope {
                             }
                         }
 
-                        // Time readout
                         Text {
-                            text: root.formatTime(root.currentPosSec) + " / " + root.formatTime(root.totalLenSec)
+                            text: root.formatTime(root.currentPosSec) + (root.totalLenSec > 0 ? (" / " + root.formatTime(root.totalLenSec)) : "")
                             font.family: Theme.fontFamily
                             font.pixelSize: 10
                             color: Theme.fgDim
                         }
 
-                        // Interactive Progress + Prev / Next / Lyrics row
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 8
@@ -503,7 +536,7 @@ Scope {
                                         radius: 3
                                         color: Theme.blue
 
-                                        Behavior on width { NumberAnimation { duration: 180 } }
+                                        Behavior on width { NumberAnimation { duration: 150 } }
                                     }
                                 }
 
@@ -511,10 +544,9 @@ Scope {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: (m) => {
-                                        if (!root.player || root.totalLenSec <= 0 || !root.player.canSeek) return;
+                                        if (root.totalLenSec <= 0) return;
                                         const targetSec = Math.max(0, Math.min(root.totalLenSec, (m.x / progTrack.width) * root.totalLenSec));
-                                        root.player.position = (root.player.length > 100000) ? (targetSec * 1000000) : targetSec;
-                                        root.currentPosSec = targetSec;
+                                        root.seekToSeconds(targetSec);
                                     }
                                 }
                             }
@@ -535,7 +567,6 @@ Scope {
                                 }
                             }
 
-                            // Lyrics panel toggle button
                             Rectangle {
                                 implicitWidth: 26
                                 implicitHeight: 24
@@ -576,64 +607,137 @@ Scope {
                     border.width: 1
                     clip: true
 
-                    ListView {
-                        id: lyricsView
+                    ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: 10
-                        spacing: 8
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        model: root.lyricsLines
+                        anchors.margins: 8
+                        spacing: 6
 
-                        delegate: Text {
-                            id: lineTxt
-                            required property var modelData
-                            required property int index
-                            readonly property bool isActive: root.lyricsSynced && index === root.activeLyricIndex
-                            readonly property bool isPast: root.lyricsSynced && root.activeLyricIndex >= 0 && index < root.activeLyricIndex
+                        // Sync helper bar (nudge offset or click-to-sync hint for Firefox)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: root.lyricsSynced && root.lyricsLines.length > 0
+                            spacing: 6
 
-                            width: lyricsView.width
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.Wrap
-                            text: modelData.text
-                            font.family: Theme.fontFamily
-                            font.pixelSize: isActive ? 14 : 12
-                            font.bold: isActive
-                            color: isActive ? Theme.blue : (isPast ? Theme.fgDim : Theme.fgMuted)
-                            opacity: isActive ? 1.0 : (isPast ? 0.55 : 0.85)
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.usingLocalClock
+                                    ? "Clique num verso para sincronizar"
+                                    : (root.lyricOffsetSec !== 0
+                                        ? ("Offset: " + (root.lyricOffsetSec > 0 ? "+" : "") + root.lyricOffsetSec.toFixed(1) + "s")
+                                        : "Letra sincronizada")
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 9
+                                color: root.usingLocalClock ? Theme.yellow : Theme.fgDim
+                                elide: Text.ElideRight
+                            }
 
-                            Behavior on color { ColorAnimation { duration: 180 } }
-                            Behavior on opacity { NumberAnimation { duration: 180 } }
+                            Rectangle {
+                                implicitWidth: 28
+                                implicitHeight: 20
+                                radius: 6
+                                color: minusM.containsMouse ? Theme.surfaceHi : Theme.bgAlt
 
-                            MouseArea {
-                                anchors.fill: parent
-                                enabled: root.lyricsSynced && lineTxt.modelData.t >= 0 && root.player && root.player.canSeek
-                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                onClicked: {
-                                    const targetSec = lineTxt.modelData.t;
-                                    root.player.position = (root.player.length > 100000) ? (targetSec * 1000000) : targetSec;
-                                    root.currentPosSec = targetSec;
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "-1s"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 9
+                                    color: Theme.fgMuted
+                                }
+
+                                MouseArea {
+                                    id: minusM
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (root.usingLocalClock) root.seekToSeconds(root.currentPosSec - 1.0);
+                                        else root.lyricOffsetSec -= 1.0;
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                implicitWidth: 28
+                                implicitHeight: 20
+                                radius: 6
+                                color: plusM.containsMouse ? Theme.surfaceHi : Theme.bgAlt
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "+1s"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 9
+                                    color: Theme.fgMuted
+                                }
+
+                                MouseArea {
+                                    id: plusM
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (root.usingLocalClock) root.seekToSeconds(root.currentPosSec + 1.0);
+                                        else root.lyricOffsetSec += 1.0;
+                                    }
                                 }
                             }
                         }
 
-                        // Loading / not found states
-                        Text {
-                            anchors.centerIn: parent
-                            visible: root.loadingLyrics
-                            text: "Buscando letra..."
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 12
-                            color: Theme.fgDim
-                        }
+                        ListView {
+                            id: lyricsView
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            spacing: 8
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: root.lyricsLines
 
-                        Text {
-                            anchors.centerIn: parent
-                            visible: !root.loadingLyrics && root.lyricsLines.length === 0
-                            text: "Letra não encontrada para esta faixa"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 12
-                            color: Theme.fgDim
+                            delegate: Text {
+                                id: lineTxt
+                                required property var modelData
+                                required property int index
+                                readonly property bool isActive: root.lyricsSynced && index === root.activeLyricIndex
+                                readonly property bool isPast: root.lyricsSynced && root.activeLyricIndex >= 0 && index < root.activeLyricIndex
+
+                                width: lyricsView.width
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.Wrap
+                                text: modelData.text
+                                font.family: Theme.fontFamily
+                                font.pixelSize: isActive ? 14 : 12
+                                font.bold: isActive
+                                color: isActive ? Theme.blue : (isPast ? Theme.fgDim : Theme.fgMuted)
+                                opacity: isActive ? 1.0 : (isPast ? 0.55 : 0.85)
+
+                                Behavior on color { ColorAnimation { duration: 160 } }
+                                Behavior on opacity { NumberAnimation { duration: 160 } }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: root.lyricsSynced && lineTxt.modelData.t >= 0
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: root.seekToSeconds(lineTxt.modelData.t)
+                                }
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                visible: root.loadingLyrics
+                                text: "Buscando letra..."
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 12
+                                color: Theme.fgDim
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                visible: !root.loadingLyrics && root.lyricsLines.length === 0
+                                text: "Letra não encontrada para esta faixa"
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 12
+                                color: Theme.fgDim
+                            }
                         }
                     }
                 }
