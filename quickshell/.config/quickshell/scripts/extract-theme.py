@@ -71,7 +71,7 @@ def extract_palette(image_path: str, scheme: str = "tonal") -> dict:
     )
     h3 = tertiary[2] if tertiary else (h1 - 0.09) % 1.0
 
-    # Scheme presets (end-4 / Material You inspired)
+    # Scheme presets (Material You inspired)
     if scheme == "vibrant":
         s1 = clamp(max(primary[4], 0.72), 0.72, 0.92)
         s2 = clamp(max(secondary[4] if secondary else s1, 0.65), 0.65, 0.88)

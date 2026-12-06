@@ -8,7 +8,7 @@ Modular, lightweight, custom desktop setup for **Hyprland (Lua API — v0.57+)**
 
 - **Modular Hyprland Lua config** with live synchronization of colors, gaps, borders, blur, and animations.
 - **3 switchable bar layouts** (`Floating`, `Unified`, and `Vertical`), toggled live from the Settings UI.
-- **Multi-theme system + dynamic Wallpaper palette generator** (6 curated palettes + automatic color extraction in 3 modes: `Tonal`, `Vibrant`, and `Neutral`).
+- **Multi-theme system + dynamic Wallpaper palette generator** (6 curated palettes + automatic color extraction in 3 modes: `Tonal`, `Vibrant`, and `Neutral`), synced live across Quickshell, Hyprland, Kitty (`SIGUSR1` live reload), Qt6/KDE (Dolphin), and GTK3/GTK4.
 - **Native App Launcher** with smooth animations, ranked search, and app icons via `DesktopEntries`.
 - **Unified Right Sidebar** with two tabs:
   - **Panel:** PipeWire volume slider, Quick Toggles (Wi-Fi, Bluetooth, Power Profile, DND, Blur, Animations), notification history, Calendar, persistent To-Do list, and Timer.
@@ -23,6 +23,7 @@ Modular, lightweight, custom desktop setup for **Hyprland (Lua API — v0.57+)**
 dotfiles/
 ├── hypr/        # ~/.config/hypr/ (modular Hyprland Lua config + hyprlock)
 ├── quickshell/  # ~/.config/quickshell/ (complete modular QML desktop shell)
+├── kitty/       # ~/.config/kitty/ (terminal config with live theme sync)
 ├── fuzzel/      # ~/.config/fuzzel/ (optional fallback launcher)
 └── system/
     └── greetd/  # Templates for /etc/greetd/ (greetd + regreet on Hyprland)
@@ -31,7 +32,7 @@ dotfiles/
 ## Dependencies
 
 ```bash
-sudo pacman -S quickshell stow hyprlock hypridle greetd greetd-regreet grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon
+sudo pacman -S quickshell kitty stow hyprlock hypridle greetd greetd-regreet grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon
 ```
 
 Optional (for the AI Chat tab):
@@ -42,14 +43,14 @@ Optional (for the AI Chat tab):
 ```bash
 git clone https://github.com/gbfonseca/hyprland-dotfiles.git ~/dotfiles
 cd ~/dotfiles
-stow hypr quickshell fuzzel
+stow hypr quickshell kitty fuzzel
 ```
 
 To remove the symlinks:
 
 ```bash
 cd ~/dotfiles
-stow -D hypr quickshell fuzzel
+stow -D hypr quickshell kitty fuzzel
 ```
 
 ### Login Manager (`greetd` + `regreet`)

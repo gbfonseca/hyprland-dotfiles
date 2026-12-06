@@ -8,7 +8,7 @@ Configuração modular, leve e personalizada para **Hyprland (Lua API — v0.57+
 
 - **Hyprland modular em Lua** com sincronização ao vivo de cores, gaps, bordas, blur e animações.
 - **3 variações de barra** trocáveis ao vivo pela interface (`Flutuante`, `Unificada` e `Vertical`).
-- **Multi-temas + Gerador dinâmico pelo Wallpaper** (6 paletas prontas + extração automática de cores em 3 estilos: `Tonal`, `Vibrante` e `Neutro`).
+- **Multi-temas + Gerador dinâmico pelo Wallpaper** (6 paletas prontas + extração automática de cores em 3 estilos: `Tonal`, `Vibrante` e `Neutro`), sincronizados ao vivo entre Quickshell, Hyprland, Kitty (live reload via `SIGUSR1`), Qt6/KDE (Dolphin) e GTK3/GTK4.
 - **App Launcher nativo** com animações suaves, busca ranqueada e ícones via `DesktopEntries`.
 - **Sidebar Direita unificada** com duas abas:
   - **Painel:** slider de volume (PipeWire), Quick Toggles (Wi-Fi, Bluetooth, Perfil de Energia, DND, Blur, Animações), histórico de notificações, Calendário, To-Do persistente e Timer.
@@ -23,6 +23,7 @@ Configuração modular, leve e personalizada para **Hyprland (Lua API — v0.57+
 dotfiles/
 ├── hypr/        # ~/.config/hypr/ (Hyprland Lua modular + hyprlock)
 ├── quickshell/  # ~/.config/quickshell/ (shell modular completo em QML)
+├── kitty/       # ~/.config/kitty/ (configuração do terminal com tema dinâmico)
 ├── fuzzel/      # ~/.config/fuzzel/ (launcher alternativo opcional)
 └── system/
     └── greetd/  # Templates para /etc/greetd/ (greetd + regreet em Hyprland)
@@ -31,7 +32,7 @@ dotfiles/
 ## Dependências
 
 ```bash
-sudo pacman -S quickshell stow hyprlock hypridle greetd greetd-regreet grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon
+sudo pacman -S quickshell kitty stow hyprlock hypridle greetd greetd-regreet grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon
 ```
 
 Opcional (para a aba AI Chat):
@@ -42,14 +43,14 @@ Opcional (para a aba AI Chat):
 ```bash
 git clone https://github.com/gbfonseca/hyprland-dotfiles.git ~/dotfiles
 cd ~/dotfiles
-stow hypr quickshell fuzzel
+stow hypr quickshell kitty fuzzel
 ```
 
 Para remover os symlinks:
 
 ```bash
 cd ~/dotfiles
-stow -D hypr quickshell fuzzel
+stow -D hypr quickshell kitty fuzzel
 ```
 
 ### Login (`greetd` + `regreet`)
