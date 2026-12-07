@@ -19,6 +19,13 @@ Scope {
     property int topTab: 0      // 0: Painel (Controls/Notifs/Calendar), 1: AI Chat
     property int bottomTab: 0   // 0: Calendar, 1: To-Do, 2: Timer
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    property var expandedGroups: ({})   // app key -> bool
+
+    function toggleGroup(key) {
+        const next = Object.assign({}, expandedGroups);
+        next[key] = !next[key];
+        expandedGroups = next;
+    }
 
     signal opened()
 
@@ -320,106 +327,15 @@ Scope {
                             clip: true
                             spacing: 6
                             boundsBehavior: Flickable.StopAtBounds
-                            model: root.notificationsController ? root.notificationsController.notificationsModel : null
+                            model: root.notificationsController ? root.notificationsController.groups : []
 
-                            delegate: Rectangle {
-                                id: nItem
+                            delegate: NotificationGroup {
                                 required property var modelData
-                                readonly property bool isCritical: modelData && modelData.urgency === NotificationUrgency.Critical
-                                readonly property string iconPath: {
-                                    if (!modelData) return "";
-                                    if (modelData.image && modelData.image.length > 0) return modelData.image;
-                                    if (modelData.appIcon && modelData.appIcon.length > 0) return Quickshell.iconPath(modelData.appIcon, true);
-                                    return "";
-                                }
-
                                 width: ListView.view.width
-                                height: nRow.implicitHeight + 18
-                                radius: 12
-                                color: Theme.bgAlt
-                                border.color: isCritical ? Theme.red : Theme.border
-                                border.width: 1
-
-                                RowLayout {
-                                    id: nRow
-                                    anchors {
-                                        left: parent.left
-                                        right: parent.right
-                                        top: parent.top
-                                        margins: 9
-                                    }
-                                    spacing: 10
-
-                                    IconImage {
-                                        Layout.preferredWidth: 26
-                                        Layout.preferredHeight: 26
-                                        Layout.alignment: Qt.AlignTop
-                                        visible: nItem.iconPath.length > 0
-                                        source: nItem.iconPath
-                                    }
-
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-
-                                        RowLayout {
-                                            Layout.fillWidth: true
-
-                                            Text {
-                                                text: (nItem.modelData && nItem.modelData.appName) ? nItem.modelData.appName : "Sistema"
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: 10
-                                                font.bold: true
-                                                color: nItem.isCritical ? Theme.red : Theme.blue
-                                                Layout.fillWidth: true
-                                                elide: Text.ElideRight
-                                            }
-
-                                            Text {
-                                                text: "󰅖"
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: 12
-                                                color: closeNMouse.containsMouse ? Theme.fg : Theme.fgDim
-
-                                                MouseArea {
-                                                    id: closeNMouse
-                                                    anchors.fill: parent
-                                                    anchors.margins: -4
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: {
-                                                        if (nItem.modelData) {
-                                                            root.notificationsController.removePopupById(nItem.modelData.id);
-                                                            nItem.modelData.dismiss();
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: nItem.modelData ? nItem.modelData.summary : ""
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                            color: Theme.fg
-                                            elide: Text.ElideRight
-                                        }
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            visible: text.length > 0
-                                            text: nItem.modelData ? nItem.modelData.body : ""
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 10
-                                            color: Theme.fgMuted
-                                            wrapMode: Text.Wrap
-                                            maximumLineCount: 2
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-                                }
+                                group: modelData
+                                controller: root.notificationsController
+                                expanded: !!root.expandedGroups[modelData.key]
+                                onToggleRequested: root.toggleGroup(modelData.key)
                             }
 
                             ColumnLayout {

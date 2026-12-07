@@ -17,6 +17,39 @@ Scope {
     readonly property alias notificationsModel: server.trackedNotifications
     readonly property int count: server.trackedNotifications.values.length
 
+    // Notifications grouped per app, newest group first; each group's
+    // `notifs` is ordered newest first.
+    readonly property var groups: {
+        const list = server.trackedNotifications.values;
+        const map = {};
+        const order = [];
+        for (let i = list.length - 1; i >= 0; i--) {
+            const n = list[i];
+            if (!n) continue;
+            const name = (n.appName && n.appName.length > 0) ? n.appName : "Sistema";
+            const key = ((n.desktopEntry && n.desktopEntry.length > 0) ? n.desktopEntry : name).toLowerCase();
+            if (!map[key]) {
+                map[key] = { key: key, appName: name, appIcon: n.appIcon || "", notifs: [] };
+                order.push(key);
+            }
+            map[key].notifs.push(n);
+        }
+        return order.map(k => map[k]);
+    }
+
+    function dismissNotification(n) {
+        if (!n) return;
+        removePopupById(n.id);
+        n.dismiss();
+    }
+
+    function dismissGroup(key) {
+        const g = groups.find(x => x.key === key);
+        if (!g) return;
+        const list = g.notifs.slice();
+        for (let i = 0; i < list.length; i++) dismissNotification(list[i]);
+    }
+
     function resolveFocusedScreen() {
         const focused = Hyprland.focusedMonitor;
         if (focused) {
