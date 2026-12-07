@@ -13,29 +13,83 @@ ColumnLayout {
 
     readonly property string chatScript: Quickshell.env("HOME") + "/.config/quickshell/scripts/ai-chat.py"
 
-    property string provider: "agy"          // "agy" | "ollama"
-    property var agyModels: []
-    property var ollamaModels: []
-    property string selectedAgyModel: "gemini-4-neon-medium"
-    property string selectedOllamaModel: ""
+    // Providers are auto-detected by ai-chat.py: only installed CLIs show up.
+    property var providers: []               // [{ id, name, icon, color, subtitle, sessions, models[] }]
+    property bool providersLoaded: false
+    property string provider: ""             // active provider id
+    property var selectedModels: ({ agy: "gemini-4-neon-medium" })  // provider id -> model id
     property bool modelDropdownOpen: false
 
-    property string conversationId: ""
-    property int agySyncedCount: 0
+    // Per-provider CLI session: { id, synced } where `synced` is how many chat
+    // messages that session has already seen.
+    property var sessions: ({})
+    property string streamProvider: ""       // provider of the in-flight request
+    property string streamModelLabel: ""
     property bool busy: false
     property bool streamHandledEnd: false
     property string streamingText: ""
     property string streamingStatus: "Pensando..."
     property var messages: []                // [{ role: "user"|"assistant"|"error", text, meta }]
 
-    readonly property var activeModels: provider === "ollama" ? ollamaModels : agyModels
-    readonly property string activeModelId: provider === "ollama" ? selectedOllamaModel : selectedAgyModel
+    readonly property var activeProvider: providers.find(p => p.id === provider) || null
+    readonly property var activeModels: activeProvider ? activeProvider.models : []
+    readonly property string activeModelId: selectedModels[provider] !== undefined ? selectedModels[provider] : ""
+    readonly property string activeSessionId: (sessions[provider] && sessions[provider].id) || ""
     readonly property string activeModelLabel: {
         for (let i = 0; i < activeModels.length; i++) {
             if (activeModels[i].id === activeModelId) return activeModels[i].name;
         }
+        if (!activeProvider) return "Nenhuma IA detectada";
         if (provider === "ollama") return activeModelId || "Nenhum modelo instalado";
-        return activeModelId || "Padrão (Antigravity)";
+        return activeModelId || ("Padrão (" + activeProvider.name + ")");
+    }
+
+    function providerColor(p) {
+        const c = p ? Theme[p.color] : undefined;
+        return c !== undefined ? c : Theme.blue;
+    }
+
+    function selectProvider(id) {
+        provider = id;
+        modelDropdownOpen = false;
+    }
+
+    function selectModel(id) {
+        const next = Object.assign({}, selectedModels);
+        next[provider] = id;
+        selectedModels = next;
+    }
+
+    function providerHasSessions(id) {
+        const p = providers.find(x => x.id === id);
+        return !!(p && p.sessions);
+    }
+
+    // synced < 0 keeps the current synced count (only the id changes)
+    function setSession(id, sessionId, synced) {
+        const prev = sessions[id] || { id: "", synced: 0 };
+        const next = Object.assign({}, sessions);
+        next[id] = {
+            id: sessionId || prev.id,
+            synced: synced < 0 ? prev.synced : synced
+        };
+        sessions = next;
+    }
+
+    function applyProviders(list) {
+        providers = list;
+        providersLoaded = true;
+        const next = Object.assign({}, selectedModels);
+        for (let i = 0; i < list.length; i++) {
+            const p = list[i];
+            const cur = next[p.id];
+            if (p.models.length > 0 && (cur === undefined || !p.models.some(m => m.id === cur))) {
+                next[p.id] = p.models[0].id;
+            }
+        }
+        selectedModels = next;
+        // Keep the current provider if still installed, else pick the first one
+        if (!list.some(p => p.id === provider)) provider = list.length > 0 ? list[0].id : "";
     }
 
     function focusInput() {
@@ -49,8 +103,7 @@ ColumnLayout {
     function clearChat() {
         if (busy) stopGeneration();
         messages = [];
-        conversationId = "";
-        agySyncedCount = 0;
+        sessions = {};
         streamingText = "";
         modelDropdownOpen = false;
     }
@@ -64,7 +117,7 @@ ColumnLayout {
             messages = messages.concat([{
                 role: "assistant",
                 text: partial,
-                meta: activeModelLabel + " · interrompido"
+                meta: streamModelLabel + " · interrompido"
             }]);
         }
         streamingText = "";
@@ -121,7 +174,7 @@ ColumnLayout {
         }
 
         if (ev.type === "init") {
-            if (ev.conversation_id) conversationId = ev.conversation_id;
+            if (ev.conversation_id) setSession(streamProvider, ev.conversation_id, -1);
         } else if (ev.type === "status") {
             streamingStatus = ev.text || "Pensando...";
         } else if (ev.type === "delta") {
@@ -130,9 +183,8 @@ ColumnLayout {
             scrollToBottomTimer.restart();
         } else if (ev.type === "done") {
             streamHandledEnd = true;
-            if (ev.conversation_id) conversationId = ev.conversation_id;
             const finalBody = (streamingText.length > 0 ? streamingText : (ev.final_text || "")).trim();
-            const meta = activeModelLabel + (ev.duration ? (" · " + ev.duration + "s") : "");
+            const meta = streamModelLabel + (ev.duration ? (" · " + ev.duration + "s") : "");
             if (finalBody.length > 0) {
                 messages = messages.concat([{
                     role: "assistant",
@@ -140,8 +192,8 @@ ColumnLayout {
                     meta: meta
                 }]);
             }
-            if (provider === "agy") {
-                agySyncedCount = messages.length;
+            if (providerHasSessions(streamProvider)) {
+                setSession(streamProvider, ev.conversation_id || "", messages.length);
             }
             streamingText = "";
             streamingStatus = "Pensando...";
@@ -178,12 +230,16 @@ ColumnLayout {
             return;
         }
 
+        if (!activeProvider) return;
         modelDropdownOpen = false;
-        const cleanMsgs = messages.filter(m => m.role === "user" || m.role === "assistant");
-        const historyToSend = (provider === "agy")
-            ? messages.slice(agySyncedCount).filter(m => m.role === "user" || m.role === "assistant")
-            : cleanMsgs;
+        // Session CLIs only need the turns their session has not seen yet
+        // (e.g. answered by another provider); stateless ones get it all.
+        const sess = sessions[provider];
+        const fromIdx = (activeProvider.sessions && sess && sess.id) ? sess.synced : 0;
+        const historyToSend = messages.slice(fromIdx).filter(m => m.role === "user" || m.role === "assistant");
         const historySnapshot = JSON.stringify(historyToSend);
+        streamProvider = provider;
+        streamModelLabel = activeModelLabel;
         messages = messages.concat([{ role: "user", text: p, meta: "" }]);
         streamingText = "";
         streamingStatus = "Conectando...";
@@ -198,7 +254,7 @@ ColumnLayout {
             "send",
             provider,
             activeModelId,
-            conversationId,
+            activeSessionId,
             historySnapshot,
             p
         ];
@@ -215,19 +271,7 @@ ColumnLayout {
             onStreamFinished: {
                 try {
                     const data = JSON.parse(text.trim());
-                    if (Array.isArray(data.agy)) {
-                        root.agyModels = data.agy;
-                        const hasDefault = data.agy.some(m => m.id === root.selectedAgyModel);
-                        if (!hasDefault && data.agy.length > 0) {
-                            root.selectedAgyModel = data.agy[0].id;
-                        }
-                    }
-                    if (Array.isArray(data.ollama)) {
-                        root.ollamaModels = data.ollama;
-                        if (!root.selectedOllamaModel && data.ollama.length > 0) {
-                            root.selectedOllamaModel = data.ollama[0].id;
-                        }
-                    }
+                    if (Array.isArray(data.providers)) root.applyProviders(data.providers);
                 } catch (e) {
                     // ignore
                 }
@@ -250,7 +294,7 @@ ColumnLayout {
                     root.messages = root.messages.concat([{
                         role: "assistant",
                         text: leftover,
-                        meta: root.activeModelLabel
+                        meta: root.streamModelLabel
                     }]);
                 }
                 root.streamingText = "";
@@ -275,93 +319,77 @@ ColumnLayout {
 
     Component.onCompleted: refreshModels()
 
-    // --- 1. PROVIDER SWITCHER (Antigravity CLI | Ollama) ---
+    // --- 1. PROVIDER SWITCHER (auto-detected: only installed AIs) ---
     RowLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 32
-            radius: 10
-            color: root.provider === "agy"
-                ? Theme.blue
-                : (agyM.containsMouse ? Theme.surfaceHi : Theme.bgAlt)
+        Repeater {
+            model: root.providers
 
-            Behavior on color { ColorAnimation { duration: 120 } }
+            delegate: Rectangle {
+                id: provBtn
+                required property var modelData
+                readonly property bool isSel: modelData.id === root.provider
+                readonly property color accent: root.providerColor(modelData)
+                // With many providers only the active one shows its name
+                readonly property bool showLabel: root.providers.length <= 3 || isSel
 
-            RowLayout {
-                anchors.centerIn: parent
-                spacing: 6
+                Layout.fillWidth: showLabel
+                Layout.preferredWidth: showLabel ? -1 : 36
+                implicitWidth: provRow.implicitWidth + 20
+                implicitHeight: 32
+                radius: 10
+                color: isSel ? accent : (provM.containsMouse ? Theme.surfaceHi : Theme.bgAlt)
 
-                Text {
-                    text: "󰚩"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 14
-                    color: root.provider === "agy" ? Theme.bgDark : Theme.blue
+                Behavior on color { ColorAnimation { duration: 120 } }
+
+                RowLayout {
+                    id: provRow
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    Text {
+                        text: provBtn.modelData.icon
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 14
+                        color: provBtn.isSel ? Theme.bgDark : provBtn.accent
+                    }
+
+                    Text {
+                        visible: provBtn.showLabel
+                        text: provBtn.modelData.name
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 11
+                        font.bold: true
+                        color: provBtn.isSel ? Theme.bgDark : Theme.fgMuted
+                    }
                 }
 
-                Text {
-                    text: "Antigravity"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 11
-                    font.bold: true
-                    color: root.provider === "agy" ? Theme.bgDark : Theme.fgMuted
-                }
-            }
-
-            MouseArea {
-                id: agyM
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    root.provider = "agy";
-                    root.modelDropdownOpen = false;
+                MouseArea {
+                    id: provM
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.selectProvider(provBtn.modelData.id)
                 }
             }
         }
 
+        // Placeholder while detecting / when nothing is installed
         Rectangle {
+            visible: root.providers.length === 0
             Layout.fillWidth: true
             implicitHeight: 32
             radius: 10
-            color: root.provider === "ollama"
-                ? Theme.blue
-                : (ollM.containsMouse ? Theme.surfaceHi : Theme.bgAlt)
+            color: Theme.bgAlt
 
-            Behavior on color { ColorAnimation { duration: 120 } }
-
-            RowLayout {
+            Text {
                 anchors.centerIn: parent
-                spacing: 6
-
-                Text {
-                    text: "󰳆"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 14
-                    color: root.provider === "ollama" ? Theme.bgDark : Theme.cyan
-                }
-
-                Text {
-                    text: "Ollama"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 11
-                    font.bold: true
-                    color: root.provider === "ollama" ? Theme.bgDark : Theme.fgMuted
-                }
-            }
-
-            MouseArea {
-                id: ollM
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    root.provider = "ollama";
-                    root.modelDropdownOpen = false;
-                    root.refreshModels();
-                }
+                text: root.providersLoaded ? "Nenhuma IA detectada" : "Detectando IAs..."
+                font.family: Theme.fontFamily
+                font.pixelSize: 11
+                color: Theme.fgDim
             }
         }
 
@@ -376,7 +404,13 @@ ColumnLayout {
                 text: "󰑐"
                 font.family: Theme.fontFamily
                 font.pixelSize: 14
-                color: Theme.fgMuted
+                color: modelsProc.running ? Theme.blue : Theme.fgMuted
+                RotationAnimation on rotation {
+                    running: modelsProc.running
+                    from: 0; to: 360; duration: 900
+                    loops: Animation.Infinite
+                    onStopped: parent.rotation = 0
+                }
             }
 
             MouseArea {
@@ -405,7 +439,7 @@ ColumnLayout {
             spacing: 8
 
             Text {
-                text: root.provider === "ollama" ? "󰳆" : "󰘦"
+                text: root.activeProvider ? root.activeProvider.icon : "󰘦"
                 font.family: Theme.fontFamily
                 font.pixelSize: 13
                 color: Theme.purple
@@ -487,11 +521,7 @@ ColumnLayout {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        if (root.provider === "ollama") {
-                            root.selectedOllamaModel = mOpt.modelData.id;
-                        } else {
-                            root.selectedAgyModel = mOpt.modelData.id;
-                        }
+                        root.selectModel(mOpt.modelData.id);
                         root.modelDropdownOpen = false;
                     }
                 }
@@ -879,16 +909,18 @@ ColumnLayout {
 
                     Text {
                         anchors.centerIn: parent
-                        text: root.provider === "ollama" ? "󰳆" : "󰚩"
+                        text: root.activeProvider ? root.activeProvider.icon : "󰚩"
                         font.family: Theme.fontFamily
                         font.pixelSize: 26
-                        color: Theme.blue
+                        color: root.providerColor(root.activeProvider)
                     }
                 }
 
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: root.provider === "ollama" ? "Ollama Local" : "Antigravity CLI"
+                    text: root.activeProvider
+                        ? root.activeProvider.name
+                        : (root.providersLoaded ? "Nenhuma IA detectada" : "Detectando IAs...")
                     font.family: Theme.fontFamily
                     font.pixelSize: 14
                     font.bold: true
@@ -897,9 +929,12 @@ ColumnLayout {
 
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: root.provider === "ollama"
-                        ? "Streaming local via localhost:11434"
-                        : "Streaming direto pelo agy · sem API key"
+                    text: root.activeProvider
+                        ? root.activeProvider.subtitle
+                        : (root.providersLoaded ? "Instale claude, codex, gemini, opencode, agy ou ollama e clique em 󰑐" : "")
+                    wrapMode: Text.Wrap
+                    horizontalAlignment: Text.AlignHCenter
+                    Layout.maximumWidth: msgList.width - 20
                     font.family: Theme.fontFamily
                     font.pixelSize: 11
                     color: Theme.fgDim
@@ -914,7 +949,7 @@ ColumnLayout {
         spacing: 6
 
         Text {
-            visible: root.conversationId.length > 0 && root.provider === "agy"
+            visible: root.activeSessionId.length > 0
             text: "󰆉 sessão ativa"
             font.family: Theme.fontFamily
             font.pixelSize: 9
