@@ -79,6 +79,7 @@ sudo systemctl enable greetd.service
 | `Super + F` / `Super + M` | Fullscreen / Maximize |
 | `Super + V` | Toggle floating |
 | `Super + 1..0` | Switch workspace (`1–5` primary, `6–10` secondary) |
+| `Ctrl + Alt + Left / Right` | Previous / Next workspace on current monitor |
 | `Super + Shift + 1..0` | Move window to workspace |
 | `Super + S` / `Super + Shift + S` | Scratchpad (special workspace) |
 | `Print` / `Super + Print` | Region / Fullscreen screenshot to clipboard |
