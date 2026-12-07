@@ -74,7 +74,7 @@ Run `./install.sh --greetd`, or manually:
 ```bash
 sudo cp ~/dotfiles/system/greetd/{config.toml,hyprland.lua,regreet.toml,regreet.css} /etc/greetd/
 printf '/usr/bin/start-hyprland\n' | sudo tee /etc/greetd/environments >/dev/null
-sudo systemctl enable greetd.service
+sudo systemctl enable --force greetd.service
 ```
 
 ## Keybindings

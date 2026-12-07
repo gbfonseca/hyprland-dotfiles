@@ -167,8 +167,26 @@ if $INSTALL_GREETD; then
     if [[ ! -f /etc/greetd/environments ]]; then
         printf '/usr/bin/start-hyprland\n' | sudo tee /etc/greetd/environments >/dev/null
     fi
-    sudo systemctl enable greetd.service
-    ok "greetd + regreet installed and enabled."
+    if [[ ! -f /etc/greetd/wallpaper.jpg ]]; then
+        for candidate in \
+            "$HOME/.local/share/wallpapers/macos-catalina.jpg" \
+            "$HOME/.local/share/wallpapers/"*.jpg \
+            "$HOME/.local/share/wallpapers/"*.png \
+            /usr/share/hypr/wall0.png; do
+            if [[ -f "$candidate" ]]; then
+                sudo install -m 0644 "$candidate" /etc/greetd/wallpaper.jpg
+                break
+            fi
+        done
+    fi
+    if [[ -L /etc/systemd/system/display-manager.service ]]; then
+        prev_dm="$(basename "$(readlink /etc/systemd/system/display-manager.service)")"
+        if [[ "$prev_dm" != "greetd.service" ]]; then
+            info "Replacing previous display manager ($prev_dm) with greetd.service..."
+        fi
+    fi
+    sudo systemctl enable --force greetd.service
+    ok "greetd + regreet installed and enabled (effective on next reboot/logout)."
 fi
 
 # 6. Live reload if running inside an active Hyprland session
