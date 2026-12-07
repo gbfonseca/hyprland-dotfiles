@@ -21,6 +21,7 @@ Modular, lightweight, custom desktop setup for **Hyprland (Lua API — v0.57+)**
 
 ```text
 dotfiles/
+├── install.sh   # Automated installer (deps check, conflict backup, stow, theme init)
 ├── hypr/        # ~/.config/hypr/ (modular Hyprland Lua config + hyprlock)
 ├── quickshell/  # ~/.config/quickshell/ (complete modular QML desktop shell)
 ├── kitty/       # ~/.config/kitty/ (terminal config with live theme sync)
@@ -32,33 +33,47 @@ dotfiles/
 ## Dependencies
 
 ```bash
-sudo pacman -S quickshell kitty stow hyprlock hypridle greetd greetd-regreet grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon
+sudo pacman -S --needed hyprland uwsm quickshell kitty fuzzel stow hyprlock hypridle greetd greetd-regreet grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon ttf-meslo-nerd qt6ct breeze-icons
 ```
 
 Optional (for the AI Chat tab):
 - **Antigravity CLI (`agy`)** and/or **Ollama** (`ollama`)
 
-## Installation (GNU Stow)
+## Installation
+
+### Quick Install (`install.sh` — Recommended)
+
+Automatically checks missing Arch/CachyOS packages, backs up any conflicting `~/.config/{hypr,quickshell,kitty,fuzzel}` folders to `~/.config-backup/<timestamp>/`, links all packages via GNU Stow into `$HOME` (regardless of where the repo was cloned), and initializes the active theme state:
 
 ```bash
 git clone https://github.com/gbfonseca/hyprland-dotfiles.git ~/dotfiles
 cd ~/dotfiles
-stow hypr quickshell kitty fuzzel
+./install.sh
+```
+
+Options:
+- `./install.sh --no-deps` — skip `pacman` dependency installation
+- `./install.sh --greetd` — also install and enable `/etc/greetd` (`greetd` + `regreet`)
+
+### Manual GNU Stow
+
+```bash
+stow -v -R -d ~/dotfiles -t "$HOME" hypr quickshell kitty fuzzel
 ```
 
 To remove the symlinks:
 
 ```bash
-cd ~/dotfiles
-stow -D hypr quickshell kitty fuzzel
+stow -D -d ~/dotfiles -t "$HOME" hypr quickshell kitty fuzzel
 ```
 
 ### Login Manager (`greetd` + `regreet`)
 
+Run `./install.sh --greetd`, or manually:
+
 ```bash
-sudo cp ~/dotfiles/system/greetd/config.toml /etc/greetd/config.toml
-sudo cp ~/dotfiles/system/greetd/hyprland.lua /etc/greetd/hyprland.lua
-sudo cp ~/dotfiles/system/greetd/regreet.toml /etc/greetd/regreet.toml
+sudo cp ~/dotfiles/system/greetd/{config.toml,hyprland.lua,regreet.toml,regreet.css} /etc/greetd/
+printf '/usr/bin/start-hyprland\n' | sudo tee /etc/greetd/environments >/dev/null
 sudo systemctl enable greetd.service
 ```
 
