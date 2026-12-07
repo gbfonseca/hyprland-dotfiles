@@ -124,8 +124,10 @@ ShellRoot {
         target: "settings"
         function toggle(): void { settings.toggle(); }
         function open(): void { settings.open(); }
-        function audio(): void { settings.open(6); }
-        function monitors(): void { settings.open(7); }
+        function audio(): void { settings.open("audio"); }
+        function monitors(): void { settings.open("monitors"); }
+        function network(): void { settings.open("network"); }
+        function bluetooth(): void { settings.open("bluetooth"); }
         function close(): void { settings.close(); }
     }
 

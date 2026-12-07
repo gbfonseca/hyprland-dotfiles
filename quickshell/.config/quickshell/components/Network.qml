@@ -6,6 +6,7 @@ import ".."
 Rectangle {
     id: root
 
+    property var settingsController: null
     property string connType: "offline"
     property string connLabel: "Offline"
 
@@ -94,7 +95,11 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {
-            if (!nmProc.running) nmProc.running = true;
+            if (root.settingsController && root.settingsController.hasTab("network")) {
+                root.settingsController.open("network");
+            } else if (!nmProc.running) {
+                nmProc.running = true;
+            }
         }
     }
 }

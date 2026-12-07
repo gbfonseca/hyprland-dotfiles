@@ -59,7 +59,7 @@ Rectangle {
 
         onClicked: (mouse) => {
             if (mouse.button === Qt.RightButton) {
-                if (root.settingsController) root.settingsController.open(6);
+                if (root.settingsController) root.settingsController.open("audio");
             } else if (root.hasAudio) {
                 root.sink.audio.muted = !root.sink.audio.muted;
             }

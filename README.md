@@ -15,7 +15,7 @@ Modular, lightweight, custom desktop setup for **Hyprland (Lua API — v0.57+)**
   - **AI Chat:** real-time token streaming with **Antigravity CLI (`agy`)** (no API key required) and local **Ollama**, cross-provider context preservation, Markdown rendering, and multi-language code syntax highlighting with line numbers and one-click copy.
 - **MPRIS Media Player + Synced Lyrics** (`lrclib.net` with local cache).
 - **Native toast notifications**, **floating volume OSD**, **Power/Session menu**, **`hyprlock`**, and **`greetd` + `regreet`** login.
-- **Live Settings GUI (`Super + I`)** covering Themes, Wallpaper, Bar, Hyprland, Launcher, Power/Idle, PipeWire Audio switching, and interactive drag-and-drop Monitor layout (resolution, refresh rate, scale, rotation, VRR, and HDR10 / 10-bit color management) — persisted under `~/.local/state/dotfiles-theme/` so the Git repository stays clean.
+- **Live Settings GUI (`Super + I`)** covering Themes, Wallpaper, Bar, Hyprland, Launcher, Power/Idle, Network (NetworkManager Wi-Fi: scan, connect with password, forget) and Bluetooth (pair, connect, battery) — both tabs only appear when the machine has the hardware —, PipeWire Audio switching, and interactive drag-and-drop Monitor layout (resolution, refresh rate, scale, rotation, VRR, and HDR10 / 10-bit color management) — persisted under `~/.local/state/dotfiles-theme/` so the Git repository stays clean.
 
 ## Structure
 

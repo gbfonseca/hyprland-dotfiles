@@ -5,6 +5,8 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Pipewire
+import Quickshell.Networking
+import Quickshell.Bluetooth
 import "components"
 
 Scope {
@@ -13,22 +15,30 @@ Scope {
     property bool isOpen: false
     property real openProgress: 0.0
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
-    property int activeTab: 0
+    property string activeTab: "themes"
     property var wallpaperList: []
     property bool hypridleInstalled: true
 
     signal opened()
 
+    readonly property bool hasWifi: Networking.devices.values.some(d => d.type === DeviceType.Wifi)
+    readonly property bool hasBluetooth: Bluetooth.adapters.values.length > 0
+
     readonly property var tabs: [
-        { icon: "󰏘", label: "Temas" },
-        { icon: "󰸉", label: "Wallpaper" },
-        { icon: "󱂬", label: "Barra" },
-        { icon: "󰖲", label: "Hyprland" },
-        { icon: "󰍉", label: "Launcher" },
-        { icon: "󱐋", label: "Energia" },
-        { icon: "󰓃", label: "Áudio" },
-        { icon: "󰍹", label: "Monitores" }
-    ]
+        { id: "network",   icon: "󰤨", label: "Rede",      available: hasWifi },
+        { id: "bluetooth", icon: "󰂯", label: "Bluetooth", available: hasBluetooth },
+        { id: "audio",     icon: "󰓃", label: "Áudio" },
+        { id: "monitors",  icon: "󰍹", label: "Monitores" },
+        { id: "themes",    icon: "󰏘", label: "Temas" },
+        { id: "wallpaper", icon: "󰸉", label: "Wallpaper" },
+        { id: "bar",       icon: "󱂬", label: "Barra" },
+        { id: "hyprland",  icon: "󰖲", label: "Hyprland" },
+        { id: "launcher",  icon: "󰍉", label: "Launcher" },
+        { id: "power",     icon: "󱐋", label: "Energia" }
+    ].filter(t => t.available !== false)
+
+    // Se o adaptador sumir com a aba aberta (USB removido, rfkill), cai na primeira aba.
+    readonly property var currentTab: tabs.find(t => t.id === activeTab) || tabs[0]
 
     readonly property var audioSinks: {
         const out = [];
@@ -122,9 +132,13 @@ Scope {
         return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null;
     }
 
-    function open(tabIdx) {
-        if (typeof tabIdx === "number" && tabIdx >= 0 && tabIdx < tabs.length) {
-            activeTab = tabIdx;
+    function hasTab(id) {
+        return tabs.some(t => t.id === id);
+    }
+
+    function open(tabId) {
+        if (typeof tabId === "string" && hasTab(tabId)) {
+            activeTab = tabId;
         }
         targetScreen = resolveFocusedScreen();
         opened();
@@ -134,7 +148,7 @@ Scope {
         focusTimer.restart();
         scanWallpapers();
         if (!powerCheckProc.running) powerCheckProc.running = true;
-        if (activeTab === 7) monitorsPanel.refreshMonitors();
+        if (currentTab.id === "monitors") monitorsPanel.refreshMonitors();
     }
 
     function close() {
@@ -213,8 +227,7 @@ Scope {
                 if (chosen.length > 0) {
                     root.applyWallpaper(chosen);
                 }
-                root.activeTab = 1;
-                root.open();
+                root.open("wallpaper");
             }
         }
     }
@@ -526,10 +539,10 @@ Scope {
                                 required property var modelData
                                 required property int index
 
-                                readonly property bool isCurrent: root.activeTab === index
+                                readonly property bool isCurrent: root.currentTab.id === modelData.id
 
                                 Layout.fillWidth: true
-                                implicitHeight: 38
+                                implicitHeight: 34
                                 radius: 10
                                 color: isCurrent
                                     ? Theme.surface
@@ -544,6 +557,8 @@ Scope {
                                     spacing: 10
 
                                     Text {
+                                        Layout.preferredWidth: 18
+                                        horizontalAlignment: Text.AlignHCenter
                                         text: tabBtn.modelData.icon
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 15
@@ -551,6 +566,7 @@ Scope {
                                     }
 
                                     Text {
+                                        Layout.fillWidth: true
                                         text: tabBtn.modelData.label
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 13
@@ -565,10 +581,10 @@ Scope {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        root.activeTab = tabBtn.index;
+                                        root.activeTab = tabBtn.modelData.id;
                                         flick.contentY = 0;
-                                        if (tabBtn.index === 1) root.scanWallpapers();
-                                        if (tabBtn.index === 7 && !monitorsPanel.dirty) monitorsPanel.refreshMonitors();
+                                        if (tabBtn.modelData.id === "wallpaper") root.scanWallpapers();
+                                        if (tabBtn.modelData.id === "monitors" && !monitorsPanel.dirty) monitorsPanel.refreshMonitors();
                                     }
                                 }
                             }
@@ -626,7 +642,7 @@ Scope {
                         Layout.bottomMargin: 10
 
                         Text {
-                            text: root.tabs[root.activeTab].label
+                            text: root.currentTab.label
                             font.family: Theme.fontFamily
                             font.pixelSize: 16
                             font.bold: true
@@ -678,9 +694,9 @@ Scope {
                             width: flick.width
                             spacing: 8
 
-                            // === TAB 0: TEMAS ===
+                            // === TAB: TEMAS ===
                             ColumnLayout {
-                                visible: root.activeTab === 0
+                                visible: root.currentTab.id === "themes"
                                 Layout.fillWidth: true
                                 spacing: 8
 
@@ -831,9 +847,9 @@ Scope {
                                 }
                             }
 
-                            // === TAB 1: WALLPAPER + GERADOR DE TEMA ===
+                            // === TAB: WALLPAPER + GERADOR DE TEMA ===
                             ColumnLayout {
-                                visible: root.activeTab === 1
+                                visible: root.currentTab.id === "wallpaper"
                                 Layout.fillWidth: true
                                 spacing: 10
 
@@ -1163,9 +1179,9 @@ Scope {
                                 }
                             }
 
-                            // === TAB 2: BARRA (end-4 / Caelestia) ===
+                            // === TAB: BARRA (end-4 / Caelestia) ===
                             ColumnLayout {
-                                visible: root.activeTab === 2
+                                visible: root.currentTab.id === "bar"
                                 Layout.fillWidth: true
                                 spacing: 8
 
@@ -1335,9 +1351,9 @@ Scope {
                                 }
                             }
 
-                            // === TAB 3: HYPRLAND ===
+                            // === TAB: HYPRLAND ===
                             ColumnLayout {
-                                visible: root.activeTab === 3
+                                visible: root.currentTab.id === "hyprland"
                                 Layout.fillWidth: true
                                 spacing: 8
 
@@ -1413,9 +1429,9 @@ Scope {
                                 }
                             }
 
-                            // === TAB 4: LAUNCHER ===
+                            // === TAB: LAUNCHER ===
                             ColumnLayout {
-                                visible: root.activeTab === 4
+                                visible: root.currentTab.id === "launcher"
                                 Layout.fillWidth: true
                                 spacing: 8
 
@@ -1447,9 +1463,9 @@ Scope {
                                 }
                             }
 
-                            // === TAB 5: ENERGIA & INATIVIDADE ===
+                            // === TAB: ENERGIA & INATIVIDADE ===
                             ColumnLayout {
-                                visible: root.activeTab === 5
+                                visible: root.currentTab.id === "power"
                                 Layout.fillWidth: true
                                 spacing: 10
 
@@ -1730,9 +1746,9 @@ Scope {
                                 }
                             }
 
-                            // === TAB 6: ÁUDIO ===
+                            // === TAB: ÁUDIO ===
                             ColumnLayout {
-                                visible: root.activeTab === 6
+                                visible: root.currentTab.id === "audio"
                                 Layout.fillWidth: true
                                 spacing: 8
 
@@ -1956,10 +1972,20 @@ Scope {
                                 }
                             }
 
-                            // === TAB 7: MONITORES ===
+                            // === TAB: MONITORES ===
                             MonitorsSettings {
                                 id: monitorsPanel
-                                visible: root.activeTab === 7
+                                visible: root.currentTab.id === "monitors"
+                            }
+
+                            NetworkSettings {
+                                visible: active
+                                active: root.isOpen && root.currentTab.id === "network"
+                            }
+
+                            BluetoothSettings {
+                                visible: active
+                                active: root.isOpen && root.currentTab.id === "bluetooth"
                             }
                         }
                     }

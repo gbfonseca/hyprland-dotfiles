@@ -112,6 +112,7 @@ ColumnLayout {
         property string sublabel: ""
         required property bool active
         signal clicked()
+        signal secondaryClicked()
 
         Layout.fillWidth: true
         implicitHeight: 46
@@ -166,7 +167,8 @@ ColumnLayout {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: tile.clicked()
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: (mouse) => mouse.button === Qt.RightButton ? tile.secondaryClicked() : tile.clicked()
         }
     }
 
@@ -394,6 +396,7 @@ ColumnLayout {
                 root.wifiEnabled = next;
                 root.runCmd(["nmcli", "radio", "wifi", next ? "on" : "off"]);
             }
+            onSecondaryClicked: if (root.settingsController) root.settingsController.open("network")
         }
 
         ToggleTile {
@@ -406,6 +409,7 @@ ColumnLayout {
                 root.btPowered = next;
                 root.runCmd(["bluetoothctl", "power", next ? "on" : "off"]);
             }
+            onSecondaryClicked: if (root.settingsController) root.settingsController.open("bluetooth")
         }
 
         ToggleTile {

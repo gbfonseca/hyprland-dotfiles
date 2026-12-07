@@ -244,6 +244,7 @@ PanelWindow {
 
                 Network {
                     visible: Config.showNetwork
+                    settingsController: barWindow.settingsController
                 }
 
                 Audio {
