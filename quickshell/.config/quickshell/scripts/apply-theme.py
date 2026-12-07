@@ -193,6 +193,14 @@ def write_kdeglobals(theme: dict, home: Path) -> None:
         f"inactiveBlend={fg_dim}\n"
         f"inactiveForeground={fg_muted}\n"
     )
+    # KF6 apps (Dolphin) ignore the qt6ct palette: KColorSchemeManager reads
+    # [UiSettings] ColorScheme and, when empty outside Plasma, forces its bundled
+    # BreezeLight scheme. Ship a real scheme file and select it explicitly.
+    schemes_dir = home / ".local" / "share" / "color-schemes"
+    schemes_dir.mkdir(parents=True, exist_ok=True)
+    (schemes_dir / "Dotfiles.colors").write_text(kde, encoding="utf-8")
+
+    kde += "\n[UiSettings]\nColorScheme=Dotfiles\n"
     (home / ".config" / "kdeglobals").write_text(kde, encoding="utf-8")
 
 
