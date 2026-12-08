@@ -20,6 +20,10 @@ ColumnLayout {
     property bool dirty: false
     property int draggingIdx: -1
     readonly property bool isDragging: draggingIdx >= 0
+    // Reassigning `monitors` mid-drag makes the Repeater recreate the tile being
+    // dragged and kills its MouseArea, so the live position lives here until release.
+    property int dragX: 0
+    property int dragY: 0
 
     property string statusMessage: ""
     property bool statusOk: true
@@ -190,6 +194,8 @@ ColumnLayout {
         let minY = Infinity;
         let maxX = -Infinity;
         let maxY = -Infinity;
+        let maxW = 0;
+        let maxH = 0;
         let count = 0;
 
         for (let i = 0; i < monitors.length; i++) {
@@ -201,6 +207,8 @@ ColumnLayout {
             if (m.y < minY) minY = m.y;
             if (m.x + w > maxX) maxX = m.x + w;
             if (m.y + h > maxY) maxY = m.y + h;
+            if (w > maxW) maxW = w;
+            if (h > maxH) maxH = h;
             count++;
         }
 
@@ -209,18 +217,26 @@ ColumnLayout {
             minY = 0;
             maxX = 1920;
             maxY = 1080;
+            maxW = 1920;
+            maxH = 1080;
         }
 
-        const spanW = Math.max(1920, maxX - minX);
-        const spanH = Math.max(1080, maxY - minY);
+        // The viewport freezes while dragging, so it must already fit a monitor
+        // dropped on any side, otherwise it gets clipped out of the canvas.
+        const marginW = count > 1 ? maxW : maxW * 0.15;
+        const marginH = count > 1 ? maxH : maxH * 0.15;
+        minX -= marginW;
+        maxX += marginW;
+        minY -= marginH;
+        maxY += marginH;
 
-        const padFactorW = monitors.length > 1 ? 1.48 : 1.25;
-        const padFactorH = monitors.length > 1 ? 1.58 : 1.30;
+        const spanW = maxX - minX;
+        const spanH = maxY - minY;
 
         const availW = Math.max(120, canvasArea.width - 28);
         const availH = Math.max(80, canvasArea.height - 28);
 
-        const sc = Math.min(availW / (spanW * padFactorW), availH / (spanH * padFactorH));
+        const sc = Math.min(availW / spanW, availH / spanH);
         canvasScale = Math.max(0.015, Math.min(0.18, sc));
 
         const centerLogicalX = (minX + maxX) / 2.0;
@@ -450,6 +466,37 @@ ColumnLayout {
                 m.y = maxH - h;
             }
             cursorX += w;
+        }
+
+        normalizeList(next);
+        monitors = next;
+        dirty = true;
+        statusMessage = "";
+        recomputeCanvasViewport();
+    }
+
+    function stackVertical() {
+        const next = cloneMonitors();
+        const active = [];
+        for (let i = 0; i < next.length; i++) {
+            if (!next[i].disabled) active.push(next[i]);
+        }
+        if (active.length < 2) return;
+
+        active.sort((a, b) => (a.y !== b.y) ? (a.y - b.y) : (a.x - b.x));
+
+        let maxW = 0;
+        for (let i = 0; i < active.length; i++) {
+            const w = logicalWidth(active[i]);
+            if (w > maxW) maxW = w;
+        }
+
+        let cursorY = 0;
+        for (let i = 0; i < active.length; i++) {
+            const m = active[i];
+            m.x = Math.round((maxW - logicalWidth(m)) / 2);
+            m.y = cursorY;
+            cursorY += logicalHeight(m);
         }
 
         normalizeList(next);
@@ -729,7 +776,9 @@ ColumnLayout {
                 id: posBadgeTxt
                 anchors.centerIn: parent
                 text: root.selectedMonitor
-                    ? (root.selectedMonitor.name + ": " + root.selectedMonitor.x + " × " + root.selectedMonitor.y)
+                    ? (root.selectedMonitor.name + ": "
+                        + (root.isDragging ? root.dragX : root.selectedMonitor.x) + " × "
+                        + (root.isDragging ? root.dragY : root.selectedMonitor.y))
                     : ""
                 font.family: Theme.fontFamily
                 font.pixelSize: 10
@@ -743,7 +792,7 @@ ColumnLayout {
     Rectangle {
         id: canvasArea
         Layout.fillWidth: true
-        implicitHeight: 196
+        implicitHeight: 280
         radius: 14
         color: Theme.bgDark
         border.color: root.isDragging ? Theme.blue : Theme.border
@@ -822,8 +871,11 @@ ColumnLayout {
                 readonly property int logW: root.logicalWidth(modelData)
                 readonly property int logH: root.logicalHeight(modelData)
 
-                x: Math.round(root.canvasOriginX + modelData.x * root.canvasScale)
-                y: Math.round(root.canvasOriginY + modelData.y * root.canvasScale)
+                readonly property int logX: isBeingDragged ? root.dragX : modelData.x
+                readonly property int logY: isBeingDragged ? root.dragY : modelData.y
+
+                x: Math.round(root.canvasOriginX + logX * root.canvasScale)
+                y: Math.round(root.canvasOriginY + logY * root.canvasScale)
                 width: Math.max(64, Math.round(logW * root.canvasScale))
                 height: Math.max(44, Math.round(logH * root.canvasScale))
                 z: isBeingDragged ? 20 : (isSelected ? 10 : index)
@@ -913,6 +965,8 @@ ColumnLayout {
                         startCanvasY = pt.y;
                         startMonX = monTile.modelData.x;
                         startMonY = monTile.modelData.y;
+                        root.dragX = startMonX;
+                        root.dragY = startMonY;
                         root.draggingIdx = monTile.index;
                     }
 
@@ -925,14 +979,8 @@ ColumnLayout {
                         const rawY = Math.max(-8000, Math.min(12000, Math.round(startMonY + dy)));
 
                         const snapped = root.snapPosition(monTile.index, rawX, rawY);
-                        if (snapped.x !== monTile.modelData.x || snapped.y !== monTile.modelData.y) {
-                            const next = root.cloneMonitors();
-                            next[monTile.index].x = snapped.x;
-                            next[monTile.index].y = snapped.y;
-                            root.monitors = next;
-                            root.dirty = true;
-                            root.statusMessage = "";
-                        }
+                        root.dragX = snapped.x;
+                        root.dragY = snapped.y;
                     }
 
                     onReleased: {
@@ -943,8 +991,14 @@ ColumnLayout {
                             root.showSnapY = false;
 
                             const next = root.cloneMonitors();
-                            root.settleMonitorInList(next, idx);
-                            root.monitors = next;
+                            if (next[idx].x !== root.dragX || next[idx].y !== root.dragY) {
+                                next[idx].x = root.dragX;
+                                next[idx].y = root.dragY;
+                                root.settleMonitorInList(next, idx);
+                                root.monitors = next;
+                                root.dirty = true;
+                                root.statusMessage = "";
+                            }
                             root.recomputeCanvasViewport();
                         }
                     }
@@ -971,7 +1025,8 @@ ColumnLayout {
                 { id: "swap",   icon: "󰓡", label: "Inverter lados" },
                 { id: "top",    icon: "󰘞", label: "Alinhar topo" },
                 { id: "center", icon: "󰘠", label: "Centralizar Y" },
-                { id: "bottom", icon: "󰘟", label: "Alinhar base" }
+                { id: "bottom", icon: "󰘟", label: "Alinhar base" },
+                { id: "stack",  icon: "󰘢", label: "Empilhar" }
             ]
 
             delegate: Rectangle {
@@ -1009,7 +1064,9 @@ ColumnLayout {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.alignHorizontal(alignPill.modelData.id)
+                    onClicked: alignPill.modelData.id === "stack"
+                        ? root.stackVertical()
+                        : root.alignHorizontal(alignPill.modelData.id)
                 }
             }
         }
