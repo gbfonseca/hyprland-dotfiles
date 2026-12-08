@@ -54,6 +54,9 @@ REQUIRED_PKGS=(
     wl-clipboard
     hyprpicker
     wireplumber
+    bluez
+    bluez-utils
+    bluez-tools
     networkmanager
     brightnessctl
     python
