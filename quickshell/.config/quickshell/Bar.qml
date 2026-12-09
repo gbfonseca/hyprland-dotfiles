@@ -252,6 +252,11 @@ PanelWindow {
                     settingsController: barWindow.settingsController
                 }
 
+                Battery {
+                    visible: Config.showBattery && available
+                    settingsController: barWindow.settingsController
+                }
+
                 Rectangle {
                     width: 1
                     height: 14

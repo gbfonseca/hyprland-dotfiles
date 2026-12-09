@@ -1416,6 +1416,12 @@ Scope {
                                 }
 
                                 SettingSwitch {
+                                    label: "Mostrar bateria (notebook)"
+                                    checked: Config.showBattery
+                                    onToggled: (v) => { Config.showBattery = v; Config.scheduleSave(); }
+                                }
+
+                                SettingSwitch {
                                     label: "Mostrar data no relógio"
                                     checked: Config.clockShowDate
                                     onToggled: (v) => { Config.clockShowDate = v; Config.scheduleSave(); }

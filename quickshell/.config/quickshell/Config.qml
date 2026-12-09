@@ -29,6 +29,7 @@ Scope {
     property bool showTray: true
     property bool showNetwork: true
     property bool showAudio: true
+    property bool showBattery: true
     property bool clockShowDate: true
     property bool clockShowSeconds: false
     property bool showNotifications: true
@@ -75,6 +76,7 @@ Scope {
         if (typeof obj.showTray === "boolean") showTray = obj.showTray;
         if (typeof obj.showNetwork === "boolean") showNetwork = obj.showNetwork;
         if (typeof obj.showAudio === "boolean") showAudio = obj.showAudio;
+        if (typeof obj.showBattery === "boolean") showBattery = obj.showBattery;
         if (typeof obj.clockShowDate === "boolean") clockShowDate = obj.clockShowDate;
         if (typeof obj.clockShowSeconds === "boolean") clockShowSeconds = obj.clockShowSeconds;
         if (typeof obj.showNotifications === "boolean") showNotifications = obj.showNotifications;
@@ -118,6 +120,7 @@ Scope {
             showTray: showTray,
             showNetwork: showNetwork,
             showAudio: showAudio,
+            showBattery: showBattery,
             clockShowDate: clockShowDate,
             clockShowSeconds: clockShowSeconds,
             showNotifications: showNotifications,
@@ -219,6 +222,7 @@ Scope {
             showTray: true,
             showNetwork: true,
             showAudio: true,
+            showBattery: true,
             clockShowDate: true,
             clockShowSeconds: false,
             showNotifications: true,
