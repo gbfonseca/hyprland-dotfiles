@@ -12,3 +12,4 @@ SystemMonitor 1.0 SystemMonitor.qml
 Osd 1.0 Osd.qml
 PowerMenu 1.0 PowerMenu.qml
 MediaKeys 1.0 MediaKeys.qml
+AudioJack 1.0 AudioJack.qml

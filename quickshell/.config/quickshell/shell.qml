@@ -152,6 +152,8 @@ ShellRoot {
     // Hardware media keys (see MediaKeys.qml)
     MediaKeys {}
 
+    AudioJack {}
+
     IpcHandler {
         target: "sysmon"
         function toggle(): void { systemMonitor.toggleAt(null, -1); }

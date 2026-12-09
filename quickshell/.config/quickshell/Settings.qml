@@ -77,6 +77,97 @@ Scope {
         objects: root.audioSinks.concat(root.audioSources)
     }
 
+    // Quickshell só expõe nós; as portas (fone, mic do headset) vêm do pactl. Em combo jack
+    // (ex. Dell ALC3204) a presença do mic é "unknown", então o WirePlumber não troca sozinho.
+    property var audioPorts: ({})
+
+    readonly property var portLabels: ({
+        "analog-output-speaker": "Alto-falantes",
+        "analog-output-headphones": "Fone de ouvido",
+        "analog-output-lineout": "Saída de linha",
+        "analog-input-internal-mic": "Microfone interno",
+        "analog-input-headset-mic": "Microfone do headset",
+        "analog-input-headphone-mic": "Microfone externo",
+        "analog-input-mic": "Microfone",
+        "analog-input-linein": "Entrada de linha"
+    })
+
+    function portLabel(p) {
+        return portLabels[p.name] || p.description || p.name;
+    }
+
+    function portIcon(name) {
+        if (name.includes("headset")) return "󰋎";
+        if (name.includes("headphone")) return name.includes("mic") ? "󰍬" : "󰋋";
+        if (name.includes("speaker")) return "󰕾";
+        if (name.includes("hdmi")) return "󰍹";
+        if (name.includes("line")) return "󰓃";
+        return "󰍬";
+    }
+
+    function refreshAudioPorts() {
+        if (!audioPortsProc.running) audioPortsProc.running = true;
+    }
+
+    function setAudioPort(node, port) {
+        const next = Object.assign({}, audioPorts);
+        if (next[node.name]) next[node.name] = Object.assign({}, next[node.name], { active: port });
+        audioPorts = next;
+
+        audioPortSetProc.command = ["pactl", node.isSink ? "set-sink-port" : "set-source-port", node.name, port];
+        audioPortSetProc.running = true;
+        if (node.isSink) Pipewire.preferredDefaultAudioSink = node;
+        else Pipewire.preferredDefaultAudioSource = node;
+    }
+
+    Process {
+        id: audioPortsProc
+        running: false
+        command: ["sh", "-c", "printf '{\"sinks\":'; pactl -f json list sinks; printf ',\"sources\":'; pactl -f json list sources; printf '}'"]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let data;
+                try { data = JSON.parse(text); } catch (e) { return; }
+                const out = {};
+                const all = (data.sinks || []).concat(data.sources || []);
+                for (let i = 0; i < all.length; i++) {
+                    const d = all[i];
+                    const ports = (d.ports || [])
+                        .filter(p => p.availability !== "not available")
+                        .sort((a, b) => b.priority - a.priority);
+                    out[d.name] = { active: d.active_port, ports: ports };
+                }
+                root.audioPorts = out;
+            }
+        }
+    }
+
+    Process {
+        id: audioPortSetProc
+        running: false
+        onExited: root.refreshAudioPorts()
+    }
+
+    Process {
+        id: audioEventsProc
+        running: root.isOpen && root.currentTab.id === "audio"
+        command: ["pactl", "subscribe"]
+        onRunningChanged: if (running) root.refreshAudioPorts()
+
+        stdout: SplitParser {
+            onRead: (line) => {
+                if (/'(change|new|remove)' on (sink|source|card) /.test(line)) audioPortsDebounce.restart();
+            }
+        }
+    }
+
+    Timer {
+        id: audioPortsDebounce
+        interval: 150
+        onTriggered: root.refreshAudioPorts()
+    }
+
     readonly property var powerProfiles: [
         { id: "power-saver", icon: "󰾆", label: "Eco",        desc: "Menor consumo",     color: Theme.green },
         { id: "balanced",    icon: "󰾅", label: "Balanceado", desc: "Uso diário",        color: Theme.blue },
@@ -1892,6 +1983,12 @@ Scope {
                                                     color: Theme.fgMuted
                                                 }
                                             }
+
+                                            AudioPortList {
+                                                settings: root
+                                                node: sinkCard.modelData
+                                                accent: Theme.blue
+                                            }
                                         }
                                     }
                                 }
@@ -1922,16 +2019,34 @@ Scope {
                                         readonly property bool isDefault: Pipewire.defaultAudioSource === modelData
 
                                         Layout.fillWidth: true
-                                        implicitHeight: 42
+                                        implicitHeight: srcCol.implicitHeight + 20
                                         radius: 12
                                         color: isDefault ? Theme.surface : (srcM.containsMouse ? Theme.bgAlt : Theme.bgDark)
                                         border.color: isDefault ? Theme.purple : Theme.border
                                         border.width: isDefault ? 2 : 1
 
-                                        RowLayout {
+                                        MouseArea {
+                                            id: srcM
                                             anchors.fill: parent
-                                            anchors.leftMargin: 12
-                                            anchors.rightMargin: 12
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: Pipewire.preferredDefaultAudioSource = srcCard.modelData
+                                        }
+
+                                        ColumnLayout {
+                                            id: srcCol
+                                            anchors {
+                                                left: parent.left
+                                                right: parent.right
+                                                top: parent.top
+                                                margins: 10
+                                            }
+                                            spacing: 8
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            Layout.leftMargin: 2
+                                            Layout.rightMargin: 2
                                             spacing: 10
 
                                             Text {
@@ -1961,12 +2076,11 @@ Scope {
                                             }
                                         }
 
-                                        MouseArea {
-                                            id: srcM
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: Pipewire.preferredDefaultAudioSource = srcCard.modelData
+                                            AudioPortList {
+                                                settings: root
+                                                node: srcCard.modelData
+                                                accent: Theme.purple
+                                            }
                                         }
                                     }
                                 }
