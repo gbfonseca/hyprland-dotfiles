@@ -14,6 +14,7 @@ ShellRoot {
             mediaPlayer.close();
             systemMonitor.close();
             powerMenu.close();
+            clipboard.close();
         }
     }
 
@@ -26,6 +27,7 @@ ShellRoot {
             mediaPlayer.close();
             systemMonitor.close();
             powerMenu.close();
+            clipboard.close();
         }
     }
 
@@ -38,6 +40,7 @@ ShellRoot {
             mediaPlayer.close();
             systemMonitor.close();
             powerMenu.close();
+            clipboard.close();
         }
     }
 
@@ -57,6 +60,7 @@ ShellRoot {
             mediaPlayer.close();
             systemMonitor.close();
             powerMenu.close();
+            clipboard.close();
         }
     }
 
@@ -69,6 +73,7 @@ ShellRoot {
             rightSidebar.close();
             systemMonitor.close();
             powerMenu.close();
+            clipboard.close();
         }
     }
 
@@ -81,6 +86,7 @@ ShellRoot {
             rightSidebar.close();
             mediaPlayer.close();
             powerMenu.close();
+            clipboard.close();
         }
     }
 
@@ -93,6 +99,20 @@ ShellRoot {
             rightSidebar.close();
             mediaPlayer.close();
             systemMonitor.close();
+            clipboard.close();
+        }
+    }
+
+    Clipboard {
+        id: clipboard
+        onOpened: {
+            launcher.close();
+            themePicker.close();
+            settings.close();
+            rightSidebar.close();
+            mediaPlayer.close();
+            systemMonitor.close();
+            powerMenu.close();
         }
     }
 
@@ -105,6 +125,13 @@ ShellRoot {
         function toggle(): void { launcher.toggle(); }
         function open(): void { launcher.open(); }
         function close(): void { launcher.close(); }
+    }
+
+    IpcHandler {
+        target: "clipboard"
+        function toggle(): void { clipboard.toggle(); }
+        function open(): void { clipboard.open(); }
+        function close(): void { clipboard.close(); }
     }
 
     IpcHandler {
@@ -225,6 +252,7 @@ ShellRoot {
             rightSidebarController: rightSidebar
             mediaPlayerController: mediaPlayer
             systemMonitorController: systemMonitor
+            clipboardController: clipboard
         }
     }
 }

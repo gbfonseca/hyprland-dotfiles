@@ -16,6 +16,7 @@ PanelWindow {
     required property var rightSidebarController
     required property var mediaPlayerController
     required property var systemMonitorController
+    required property var clipboardController
     readonly property var hyprMonitor: Hyprland.monitorFor(screen)
 
     readonly property bool isVertical: Config.barVariant === "vertical"
@@ -261,6 +262,35 @@ PanelWindow {
                     width: 1
                     height: 14
                     color: Theme.border
+                }
+
+                Rectangle {
+                    implicitWidth: 26
+                    implicitHeight: 26
+                    radius: Math.max(6, Math.min(10, Config.barRadius - 3))
+                    color: clipMouse.containsMouse
+                        ? Theme.surfaceHi
+                        : (barWindow.clipboardController && barWindow.clipboardController.isOpen ? Theme.surface : "transparent")
+
+                    Behavior on color { ColorAnimation { duration: 120 } }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "󰅍"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 15
+                        color: Theme.green
+                    }
+
+                    MouseArea {
+                        id: clipMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (barWindow.clipboardController) barWindow.clipboardController.toggle();
+                        }
+                    }
                 }
 
                 // AI Chat quick button
@@ -527,7 +557,7 @@ PanelWindow {
 
             Item { Layout.fillHeight: true }
 
-            // Bottom quick action rail (Bell + Theme + Settings + Power)
+            // Bottom quick action rail (Clipboard + Bell + Theme + Settings + Power)
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 implicitWidth: 32
@@ -539,6 +569,21 @@ PanelWindow {
                     id: vUtilCol
                     anchors.centerIn: parent
                     spacing: 10
+
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: "󰅍"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 15
+                        color: Theme.green
+
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: { if (barWindow.clipboardController) barWindow.clipboardController.toggle(); }
+                        }
+                    }
 
                     Text {
                         Layout.alignment: Qt.AlignHCenter

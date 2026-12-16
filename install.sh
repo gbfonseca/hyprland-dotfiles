@@ -52,6 +52,8 @@ REQUIRED_PKGS=(
     grim
     slurp
     wl-clipboard
+    cliphist
+    jq
     hyprpicker
     wireplumber
     bluez

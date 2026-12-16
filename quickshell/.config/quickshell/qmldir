@@ -3,6 +3,7 @@ singleton Config 1.0 Config.qml
 Bar 1.0 Bar.qml
 Wallpaper 1.0 Wallpaper.qml
 Launcher 1.0 Launcher.qml
+Clipboard 1.0 Clipboard.qml
 ThemePicker 1.0 ThemePicker.qml
 Settings 1.0 Settings.qml
 Notifications 1.0 Notifications.qml

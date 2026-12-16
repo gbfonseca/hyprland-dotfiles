@@ -33,7 +33,7 @@ dotfiles/
 ## Dependências
 
 ```bash
-sudo pacman -S --needed hyprland uwsm quickshell kitty fuzzel stow hyprlock hypridle greetd greetd-regreet grim slurp wl-clipboard hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon ttf-meslo-nerd qt6ct breeze-icons
+sudo pacman -S --needed hyprland uwsm quickshell kitty fuzzel stow hyprlock hypridle greetd greetd-regreet grim slurp wl-clipboard cliphist jq hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon ttf-meslo-nerd qt6ct breeze-icons
 ```
 
 Opcional (para a aba AI Chat):
@@ -83,6 +83,7 @@ sudo systemctl enable --force greetd.service
 | --- | --- |
 | `Super + Enter` | Terminal (`kitty`) |
 | `Super + Space` | App Launcher (`quickshell ipc call launcher toggle`) |
+| `Super + V` | Histórico do clipboard (`quickshell ipc call clipboard toggle`) |
 | `Super + I` / `Super + ,` | Interface de Configurações (`quickshell ipc call settings toggle`) |
 | `Super + Shift + T` | Seletor rápido de temas (`quickshell ipc call theme toggle`) |
 | `Super + N` | Sidebar Direita (Quick Toggles, Notificações, Calendário, To-Do, Timer) |
@@ -92,7 +93,7 @@ sudo systemctl enable --force greetd.service
 | `Super + L` | Bloquear tela (`hyprlock`) |
 | `Super + Q` | Fechar janela |
 | `Super + F` / `Super + M` | Fullscreen / Maximizar |
-| `Super + V` | Alternar floating |
+| `Super + Shift + V` | Alternar floating |
 | `Super + 1..0` | Trocar workspace (`1–5` DP-3, `6–10` HDMI-A-1) |
 | `Ctrl + Alt + Left / Right` | Workspace anterior / seguinte no monitor atual |
 | `Super + Shift + 1..0` | Mover janela para workspace |
