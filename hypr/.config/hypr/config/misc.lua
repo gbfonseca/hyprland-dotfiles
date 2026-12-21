@@ -17,7 +17,7 @@ hl.config({
         vrr                      = 3,
     },
     render = {
-        direct_scanout = 2,
+        direct_scanout = 0,
     },
     xwayland = {
         force_zero_scaling = true,
