@@ -64,6 +64,8 @@ hl.bind(mainMod .. " + Space",  hl.dsp.exec_cmd("quickshell ipc call launcher to
 hl.bind(mainMod .. " + V",      hl.dsp.exec_cmd("quickshell ipc call clipboard toggle"))
 hl.bind(mainMod .. " + E",      hl.dsp.exec_cmd(launchPrefix .. FILE_MANAGER))
 hl.bind(mainMod .. " + W",      hl.dsp.exec_cmd(launchPrefix .. BROWSER))
+hl.bind(mainMod .. " + G",         hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/gaming-mode.sh"))
+hl.bind(mainMod .. " + SHIFT + G", hl.dsp.focus({ workspace = "name:gaming" }))
 
 ---------------------------
 ---- HARDWARE CONTROLS ----

@@ -42,8 +42,16 @@ for i = 6, 10 do
 end
 
 hl.workspace_rule({
-    workspace = "name:gaming",
-    monitor   = PRIMARY_MONITOR,
+    workspace   = "name:gaming",
+    monitor     = PRIMARY_MONITOR,
+    gaps_in     = 0,
+    gaps_out    = 0,
+    float_gaps  = 0,
+    border_size = 0,
+    no_border   = true,
+    no_rounding = true,
+    no_shadow   = true,
+    decorate    = false,
 })
 
 -- Debounced so a removed output is gone from get_monitors() and startup's

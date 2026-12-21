@@ -12,3 +12,4 @@ require("config.misc")
 require("config.windowrules")
 require("config.binds")
 require("config.autostart")
+

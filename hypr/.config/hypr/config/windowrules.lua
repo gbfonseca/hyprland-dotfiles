@@ -17,10 +17,33 @@ local gamingApps      = "^(steam_app.*|gamescope)$"
 local gamingWorkspace = "name:gaming"
 
 hl.window_rule({ match = { content = "game" }, workspace = gamingWorkspace })
-hl.window_rule({ match = { xdg_tag = "^(.*game.*)$" }, workspace = gamingWorkspace, fullscreen_state = 2, content = "game", sync_fullscreen = true })
+hl.window_rule({ match = { xdg_tag = "^(.*game.*)$" }, workspace = gamingWorkspace, fullscreen = true, fullscreen_state = 2, content = "game", decorate = false, border_size = 0, rounding = 0, sync_fullscreen = true })
 hl.window_rule({ match = { class = gamingApps }, workspace = gamingWorkspace })
-hl.window_rule({ match = { class = "^(steam)$", title = "^(Friends List)$" }, float = true })
-hl.window_rule({ match = { class = "^(steam)$", title = "^(Launching\\.{3})$" }, float = true, center = true, workspace = gamingWorkspace })
+hl.window_rule({ match = { class = "^(gamescope)$" }, workspace = gamingWorkspace, content = "game", decorate = false, border_size = 0, rounding = 0, fullscreen = true, fullscreen_state = 2, size = { "monitor_w", "monitor_h" }, sync_fullscreen = true })
+
+-- Steam main client & Big Picture Mode pinned to the gaming workspace (primary Quad HD monitor)
+hl.window_rule({ match = { class = "^(steam)$", title = "^(Steam)$" }, workspace = gamingWorkspace })
+hl.window_rule({ match = { class = "^(steam)$", title = "^(Steam Big Picture Mode)$" }, workspace = gamingWorkspace, content = "game", decorate = false, border_size = 0, rounding = 0, fullscreen = true, fullscreen_state = 2, size = { "monitor_w", "monitor_h" }, sync_fullscreen = true })
+
+-- Float Steam popups/dialogs so they never trigger tiling splits
+hl.window_rule({
+    match = {
+        class = "^(steam)$",
+        title = "^(Friends List|Steam Settings|Special Offers|Sign in to Steam|News|Steam - News|Game Properties|Properties|Create Shortcut|Add Non-Steam Game|Screenshots|Music Player|Settings|Controller Configurator|.*Launching\\.{3}.*)$",
+    },
+    float     = true,
+    center    = true,
+    workspace = gamingWorkspace,
+})
+hl.window_rule({
+    match = {
+        class = "^(steam)$",
+        title = "^$",
+    },
+    float     = true,
+    workspace = gamingWorkspace,
+})
+
 hl.window_rule({
     match = {
         class         = gamingApps,
@@ -29,6 +52,9 @@ hl.window_rule({
     },
     content          = "game",
     decorate         = false,
+    border_size      = 0,
+    rounding         = 0,
+    fullscreen       = true,
     fullscreen_state = 2,
     size             = { "monitor_w", "monitor_h" },
     sync_fullscreen  = true,

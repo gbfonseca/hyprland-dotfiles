@@ -14,12 +14,20 @@ Item {
         const all = Hyprland.workspaces.values;
         for (let i = 0; i < all.length; i++) {
             const ws = all[i];
-            if (!ws || ws.id <= 0) continue;
+            if (!ws) continue;
+            const isNamedGaming = ws.name === "gaming";
+            if (ws.id <= 0 && !isNamedGaming) continue;
             if (root.monitor && ws.monitor && ws.monitor.id === root.monitor.id) {
                 list.push(ws);
             }
         }
-        list.sort((a, b) => a.id - b.id);
+        list.sort((a, b) => {
+            const aNamed = a.id <= 0;
+            const bNamed = b.id <= 0;
+            if (aNamed !== bNamed) return aNamed ? 1 : -1;
+            if (aNamed) return (a.name || "").localeCompare(b.name || "");
+            return a.id - b.id;
+        });
         return list;
     }
 
@@ -54,6 +62,7 @@ Item {
 
                 readonly property bool isActive: modelData.active
                 readonly property bool isHovered: hoverArea.containsMouse
+                readonly property bool isGaming: modelData.name === "gaming"
 
                 Layout.alignment: Qt.AlignCenter
                 implicitWidth: root.vertical ? 22 : (isActive ? 30 : 22)
@@ -77,9 +86,9 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
-                    text: pill.modelData.id
+                    text: pill.isGaming ? "󰊴" : pill.modelData.id
                     font.family: Theme.fontFamily
-                    font.pixelSize: 11
+                    font.pixelSize: pill.isGaming ? 13 : 11
                     font.bold: pill.isActive
                     color: pill.isActive ? Theme.bgDark : Theme.fgMuted
                 }
