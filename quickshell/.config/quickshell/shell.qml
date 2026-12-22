@@ -219,6 +219,7 @@ ShellRoot {
         target: "wallpaper"
         function set(path: string): void {
             Config.wallpaperPath = path;
+            Config.liveWallpaperPaused = false;
             Config.scheduleSave();
             if (Config.autoThemeFromWallpaper) {
                 Theme.generateFromWallpaper(path, Config.wallpaperScheme);
@@ -226,6 +227,22 @@ ShellRoot {
         }
         function current(): string {
             return Config.wallpaperPath;
+        }
+        function pause(): void {
+            Config.liveWallpaperPaused = true;
+            Config.scheduleSave();
+        }
+        function resume(): void {
+            Config.liveWallpaperPaused = false;
+            Config.scheduleSave();
+        }
+        function togglePause(): void {
+            Config.liveWallpaperPaused = !Config.liveWallpaperPaused;
+            Config.scheduleSave();
+        }
+        function toggleMute(): void {
+            Config.liveWallpaperMuted = !Config.liveWallpaperMuted;
+            Config.scheduleSave();
         }
     }
 

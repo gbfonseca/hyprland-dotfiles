@@ -8,7 +8,7 @@ Configuração modular, leve e personalizada para **Hyprland (Lua API — v0.57+
 
 - **Hyprland modular em Lua** com sincronização ao vivo de cores, gaps, bordas, blur e animações.
 - **3 variações de barra** trocáveis ao vivo pela interface (`Flutuante`, `Unificada` e `Vertical`).
-- **Multi-temas + Gerador dinâmico pelo Wallpaper** (6 paletas prontas + extração automática de cores em 3 estilos: `Tonal`, `Vibrante` e `Neutro`), sincronizados ao vivo entre Quickshell, Hyprland, Kitty (live reload via `SIGUSR1`), Qt6/KDE (Dolphin) e GTK3/GTK4.
+- **Multi-temas + Wallpapers Estáticos e Live Wallpapers** (suporte nativo a `.mp4`, `.webm`, `.mkv`, `.mov`, `.gif` e imagens via `QtMultimedia` com aceleração de hardware, miniaturas em cache, pausa automática em tela cheia / Gaming Mode, controle opcional de áudio e extração automática de paleta em 3 estilos: `Tonal`, `Vibrante` e `Neutro`), sincronizados ao vivo entre Quickshell, Hyprland, Kitty (live reload via `SIGUSR1`), Qt6/KDE (Dolphin) e GTK3/GTK4.
 - **App Launcher nativo** com animações suaves, busca ranqueada e ícones via `DesktopEntries`.
 - **Sidebar Direita unificada** com duas abas:
   - **Painel:** slider de volume (PipeWire), Quick Toggles (Wi-Fi, Bluetooth, Perfil de Energia, DND, Blur, Animações), histórico de notificações, Calendário, To-Do persistente e Timer.
@@ -33,7 +33,7 @@ dotfiles/
 ## Dependências
 
 ```bash
-sudo pacman -S --needed hyprland uwsm quickshell kitty fuzzel stow hyprlock hypridle greetd greetd-regreet grim slurp wl-clipboard cliphist jq hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon ttf-meslo-nerd qt6ct breeze-icons
+sudo pacman -S --needed hyprland uwsm quickshell kitty fuzzel stow hyprlock hypridle greetd greetd-regreet grim slurp wl-clipboard cliphist jq hyprpicker wireplumber networkmanager brightnessctl python-pillow ffmpeg qt6-multimedia qt6-multimedia-ffmpeg zenity power-profiles-daemon ttf-meslo-nerd qt6ct breeze-icons
 ```
 
 Opcional (para a aba AI Chat):

@@ -63,6 +63,9 @@ REQUIRED_PKGS=(
     brightnessctl
     python
     python-pillow
+    ffmpeg
+    qt6-multimedia
+    qt6-multimedia-ffmpeg
     zenity
     power-profiles-daemon
     ttf-meslo-nerd

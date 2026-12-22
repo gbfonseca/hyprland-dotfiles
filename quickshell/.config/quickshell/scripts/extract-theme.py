@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Extract a harmonious dark Material-You-style UI palette from a wallpaper image."""
+"""Extract a harmonious dark Material-You-style UI palette from a static or video wallpaper."""
 
 import colorsys
+import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 from PIL import Image
+
+VIDEO_EXTS = {".mp4", ".webm", ".mkv", ".mov", ".m4v"}
 
 
 def clamp(v: float, lo: float, hi: float) -> float:
@@ -24,8 +28,45 @@ def hue_dist(h1: float, h2: float) -> float:
     return min(d, 1.0 - d)
 
 
+def load_representative_image(media_path: str) -> Image.Image:
+    ext = Path(media_path).suffix.lower()
+    if ext in VIDEO_EXTS:
+        if not shutil.which("ffmpeg"):
+            raise RuntimeError("ffmpeg is required to extract colors from video wallpapers")
+        for seek in ("00:00:01.500", "00:00:00"):
+            proc = subprocess.run(
+                [
+                    "ffmpeg",
+                    "-nostdin",
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-ss",
+                    seek,
+                    "-i",
+                    media_path,
+                    "-frames:v",
+                    "1",
+                    "-vf",
+                    "scale=240:-2",
+                    "-f",
+                    "image2pipe",
+                    "-vcodec",
+                    "png",
+                    "-",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            if proc.returncode == 0 and proc.stdout:
+                return Image.open(io.BytesIO(proc.stdout)).convert("RGB")
+        raise RuntimeError(f"Failed to decode a video frame from {media_path}")
+    return Image.open(media_path).convert("RGB")
+
+
 def extract_palette(image_path: str, scheme: str = "tonal") -> dict:
-    img = Image.open(image_path).convert("RGB")
+    img = load_representative_image(image_path)
     img.thumbnail((140, 140), Image.Resampling.LANCZOS)
 
     quantized = img.quantize(colors=16, method=Image.Quantize.MEDIANCUT)

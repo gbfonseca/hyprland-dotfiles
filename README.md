@@ -8,7 +8,7 @@ Modular, lightweight, custom desktop setup for **Hyprland (Lua API — v0.57+)**
 
 - **Modular Hyprland Lua config** with live synchronization of colors, gaps, borders, blur, and animations.
 - **3 switchable bar layouts** (`Floating`, `Unified`, and `Vertical`), toggled live from the Settings UI.
-- **Multi-theme system + dynamic Wallpaper palette generator** (6 curated palettes + automatic color extraction in 3 modes: `Tonal`, `Vibrant`, and `Neutral`), synced live across Quickshell, Hyprland, Kitty (`SIGUSR1` live reload), Qt6/KDE (Dolphin), and GTK3/GTK4.
+- **Multi-theme system + Static & Live Wallpapers** (`.mp4`, `.webm`, `.mkv`, `.mov`, `.gif`, and static images via hardware-accelerated `QtMultimedia`, with cached video thumbnails, automatic pause during fullscreen apps / Gaming Mode, optional audio, and dynamic Material-You palette extraction in 3 modes: `Tonal`, `Vibrant`, and `Neutral`), synced live across Quickshell, Hyprland, Kitty (`SIGUSR1` live reload), Qt6/KDE (Dolphin), and GTK3/GTK4.
 - **Native App Launcher** with smooth animations, ranked search, and app icons via `DesktopEntries`.
 - **Unified Right Sidebar** with two tabs:
   - **Panel:** PipeWire volume slider, Quick Toggles (Wi-Fi, Bluetooth, Power Profile, DND, Blur, Animations), notification history, Calendar, persistent To-Do list, and Timer.
@@ -33,7 +33,7 @@ dotfiles/
 ## Dependencies
 
 ```bash
-sudo pacman -S --needed hyprland uwsm quickshell kitty fuzzel stow hyprlock hypridle greetd greetd-regreet grim slurp wl-clipboard cliphist jq hyprpicker wireplumber networkmanager brightnessctl python-pillow zenity power-profiles-daemon ttf-meslo-nerd qt6ct breeze-icons
+sudo pacman -S --needed hyprland uwsm quickshell kitty fuzzel stow hyprlock hypridle greetd greetd-regreet grim slurp wl-clipboard cliphist jq hyprpicker wireplumber networkmanager brightnessctl python-pillow ffmpeg qt6-multimedia qt6-multimedia-ffmpeg zenity power-profiles-daemon ttf-meslo-nerd qt6ct breeze-icons
 ```
 
 Optional (for the AI Chat tab):

@@ -17,7 +17,14 @@ Scope {
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     property string activeTab: "themes"
     property var wallpaperList: []
+    property string wallpaperFilter: "all"   // "all" | "live" | "image"
     property bool hypridleInstalled: true
+
+    readonly property var filteredWallpapers: {
+        if (wallpaperFilter === "live") return wallpaperList.filter(w => w.live);
+        if (wallpaperFilter === "image") return wallpaperList.filter(w => !w.live);
+        return wallpaperList;
+    }
 
     signal opened()
 
@@ -199,6 +206,7 @@ Scope {
     function applyWallpaper(path) {
         if (!path || path.length === 0) return;
         Config.wallpaperPath = path;
+        Config.liveWallpaperPaused = false;
         Config.scheduleSave();
         if (Config.autoThemeFromWallpaper) {
             Theme.generateFromWallpaper(path, Config.wallpaperScheme);
@@ -291,15 +299,18 @@ Scope {
     Process {
         id: scanProc
         running: false
-        command: [
-            "sh", "-c",
-            "for d in \"$HOME/.local/share/wallpapers\" \"$HOME/Pictures\" \"$HOME/Pictures/Wallpapers\" \"$HOME/Downloads\"; do [ -d \"$d\" ] && find \"$d\" -maxdepth 2 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\); done | awk '!seen[$0]++' | head -n 36"
-        ]
+        command: ["python3", Quickshell.env("HOME") + "/.config/quickshell/scripts/wallpaper-scan.py"]
 
         stdout: StdioCollector {
             onStreamFinished: {
-                const lines = text.trim().split("\n").filter(l => l.length > 0);
-                root.wallpaperList = lines;
+                try {
+                    const parsed = JSON.parse(text.trim());
+                    if (Array.isArray(parsed)) {
+                        root.wallpaperList = parsed;
+                    }
+                } catch (e) {
+                    console.warn("Settings: failed to parse wallpaper-scan output:", e);
+                }
             }
         }
     }
@@ -309,7 +320,11 @@ Scope {
         running: false
         command: [
             "sh", "-c",
-            "f=$(zenity --file-selection --title='Escolher Wallpaper' --file-filter='Imagens | *.jpg *.jpeg *.png *.webp *.JPG *.PNG' 2>/dev/null); if [ -n \"$f\" ] && [ -f \"$f\" ]; then mkdir -p \"$HOME/.local/share/wallpapers\"; base=$(basename \"$f\"); dest=\"$HOME/.local/share/wallpapers/$base\"; [ \"$f\" != \"$dest\" ] && cp -f \"$f\" \"$dest\"; printf '%s' \"$dest\"; fi"
+            "f=$(zenity --file-selection --title='Escolher Wallpaper (Imagem ou Vídeo)' " +
+            "--file-filter='Wallpapers (Imagens e Vídeos) | *.jpg *.jpeg *.png *.webp *.gif *.mp4 *.webm *.mkv *.mov *.m4v *.JPG *.JPEG *.PNG *.WEBP *.GIF *.MP4 *.WEBM *.MKV *.MOV' " +
+            "--file-filter='Live Wallpapers (Vídeo / GIF) | *.mp4 *.webm *.mkv *.mov *.m4v *.gif *.MP4 *.WEBM *.MKV *.MOV *.GIF' " +
+            "--file-filter='Imagens Estáticas | *.jpg *.jpeg *.png *.webp *.JPG *.JPEG *.PNG *.WEBP' 2>/dev/null); " +
+            "if [ -n \"$f\" ] && [ -f \"$f\" ]; then mkdir -p \"$HOME/.local/share/wallpapers\"; base=$(basename \"$f\"); dest=\"$HOME/.local/share/wallpapers/$base\"; [ \"$f\" != \"$dest\" ] && cp -f \"$f\" \"$dest\"; printf '%s' \"$dest\"; fi"
         ]
 
         stdout: StdioCollector {
@@ -946,20 +961,63 @@ Scope {
 
                                 // Active wallpaper preview card
                                 Rectangle {
+                                    id: activePreviewCard
                                     Layout.fillWidth: true
-                                    implicitHeight: 160
+                                    implicitHeight: 164
                                     radius: 14
                                     color: Theme.bgDark
                                     border.color: Theme.border
                                     border.width: 1
                                     clip: true
 
+                                    readonly property bool activeIsLive: Config.isLiveWallpaper(Config.wallpaperPath)
+                                    readonly property bool activeIsVideo: Config.isVideoWallpaper(Config.wallpaperPath)
+
                                     Image {
                                         anchors.fill: parent
-                                        source: Config.wallpaperPath ? ("file://" + Config.wallpaperPath) : ""
+                                        source: Config.toFileUrl(Config.wallpaperPosterPath || Config.wallpaperPath)
                                         fillMode: Image.PreserveAspectCrop
                                         asynchronous: true
                                         smooth: true
+                                    }
+
+                                    // Live badge (top-left)
+                                    Rectangle {
+                                        visible: activePreviewCard.activeIsLive
+                                        anchors {
+                                            top: parent.top
+                                            left: parent.left
+                                            margins: 10
+                                        }
+                                        implicitWidth: liveBadgeRow.implicitWidth + 14
+                                        implicitHeight: 24
+                                        radius: 12
+                                        color: "#cc16161e"
+                                        border.color: Config.liveWallpaperPaused ? Theme.yellow : Theme.cyan
+                                        border.width: 1
+
+                                        RowLayout {
+                                            id: liveBadgeRow
+                                            anchors.centerIn: parent
+                                            spacing: 5
+
+                                            Text {
+                                                text: Config.liveWallpaperPaused ? "󰏤" : "󰕧"
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 12
+                                                color: Config.liveWallpaperPaused ? Theme.yellow : Theme.cyan
+                                            }
+
+                                            Text {
+                                                text: Config.liveWallpaperPaused
+                                                    ? "PAUSADO"
+                                                    : (activePreviewCard.activeIsVideo ? "LIVE VIDEO" : "LIVE GIF")
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 10
+                                                font.bold: true
+                                                color: "#ffffff"
+                                            }
+                                        }
                                     }
 
                                     Rectangle {
@@ -968,16 +1026,17 @@ Scope {
                                             right: parent.right
                                             bottom: parent.bottom
                                         }
-                                        height: 44
+                                        height: 48
                                         gradient: Gradient {
                                             GradientStop { position: 0.0; color: "transparent" }
-                                            GradientStop { position: 1.0; color: "#cc000000" }
+                                            GradientStop { position: 1.0; color: "#d8000000" }
                                         }
 
                                         RowLayout {
                                             anchors.fill: parent
                                             anchors.leftMargin: 12
-                                            anchors.rightMargin: 12
+                                            anchors.rightMargin: 10
+                                            spacing: 8
 
                                             Text {
                                                 Layout.fillWidth: true
@@ -987,6 +1046,66 @@ Scope {
                                                 font.bold: true
                                                 color: "#ffffff"
                                                 elide: Text.ElideMiddle
+                                            }
+
+                                            // Quick Mute/Unmute pill on video wallpapers
+                                            Rectangle {
+                                                visible: Config.isVideoWallpaper(Config.wallpaperPath)
+                                                implicitWidth: 30
+                                                implicitHeight: 28
+                                                radius: 9
+                                                color: mutePreviewMouse.containsMouse ? "#cc343b58" : "#aa1a1b26"
+                                                border.color: Config.liveWallpaperMuted ? "#55ffffff" : Theme.blue
+                                                border.width: 1
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: Config.liveWallpaperMuted ? "󰝟" : "󰕾"
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 13
+                                                    color: Config.liveWallpaperMuted ? "#cccccc" : Theme.blue
+                                                }
+
+                                                MouseArea {
+                                                    id: mutePreviewMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        Config.liveWallpaperMuted = !Config.liveWallpaperMuted;
+                                                        Config.scheduleSave();
+                                                    }
+                                                }
+                                            }
+
+                                            // Quick Play/Pause pill on live wallpapers
+                                            Rectangle {
+                                                visible: Config.isLiveWallpaper(Config.wallpaperPath)
+                                                implicitWidth: playLbl.implicitWidth + 18
+                                                implicitHeight: 28
+                                                radius: 9
+                                                color: playPreviewMouse.containsMouse ? Theme.purple : Theme.blue
+
+                                                Text {
+                                                    id: playLbl
+                                                    anchors.centerIn: parent
+                                                    text: Config.liveWallpaperPaused ? "󰐊 Reproduzir" : "󰏤 Pausar"
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 11
+                                                    font.bold: true
+                                                    color: Theme.bgDark
+                                                }
+
+                                                MouseArea {
+                                                    id: playPreviewMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        Config.liveWallpaperPaused = !Config.liveWallpaperPaused;
+                                                        Config.scheduleSave();
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -1094,18 +1213,44 @@ Scope {
 
                                 SettingSwitch {
                                     label: "Gerar tema automaticamente ao trocar wallpaper"
-                                    sublabel: "Extrai e aplica as cores estilo Material You na hora"
+                                    sublabel: "Extrai e aplica as cores estilo Material You (imagens e vídeos)"
                                     checked: Config.autoThemeFromWallpaper
                                     onToggled: (v) => { Config.autoThemeFromWallpaper = v; Config.scheduleSave(); }
                                 }
 
-                                // Gallery actions
+                                SettingSwitch {
+                                    label: "Pausar Live Wallpaper em tela cheia / jogos"
+                                    sublabel: "Economiza GPU e CPU quando há janela fullscreen ou Gaming Mode ativo"
+                                    checked: Config.liveWallpaperPauseFullscreen
+                                    onToggled: (v) => { Config.liveWallpaperPauseFullscreen = v; Config.scheduleSave(); }
+                                }
+
+                                SettingSwitch {
+                                    visible: Config.isVideoWallpaper(Config.wallpaperPath)
+                                    label: "Áudio do Live Wallpaper"
+                                    sublabel: "Desativado por padrão para não abrir stream no PipeWire"
+                                    checked: !Config.liveWallpaperMuted
+                                    onToggled: (v) => { Config.liveWallpaperMuted = !v; Config.scheduleSave(); }
+                                }
+
+                                SettingSlider {
+                                    visible: Config.isVideoWallpaper(Config.wallpaperPath) && !Config.liveWallpaperMuted
+                                    label: "Volume do Live Wallpaper"
+                                    value: Math.round(Config.liveWallpaperVolume * 100)
+                                    from: 5
+                                    to: 100
+                                    step: 5
+                                    suffix: "%"
+                                    onMoved: (v) => { Config.liveWallpaperVolume = v / 100.0; Config.scheduleSave(); }
+                                }
+
+                                // Gallery actions + filter pills
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 8
+                                    spacing: 6
 
                                     Rectangle {
-                                        implicitWidth: pickRow.implicitWidth + 20
+                                        implicitWidth: pickRow.implicitWidth + 18
                                         implicitHeight: 34
                                         radius: 10
                                         color: pickBtnMouse.containsMouse ? Theme.surfaceHi : Theme.surface
@@ -1142,7 +1287,7 @@ Scope {
                                     }
 
                                     Rectangle {
-                                        implicitWidth: refLbl.implicitWidth + 20
+                                        implicitWidth: refLbl.implicitWidth + 16
                                         implicitHeight: 34
                                         radius: 10
                                         color: refMouse.containsMouse ? Theme.surfaceHi : Theme.bgAlt
@@ -1152,9 +1297,9 @@ Scope {
                                         Text {
                                             id: refLbl
                                             anchors.centerIn: parent
-                                            text: "󰑐 Atualizar"
+                                            text: "󰑐"
                                             font.family: Theme.fontFamily
-                                            font.pixelSize: 11
+                                            font.pixelSize: 13
                                             color: Theme.fgMuted
                                         }
 
@@ -1167,10 +1312,51 @@ Scope {
                                         }
                                     }
 
+                                    Repeater {
+                                        model: [
+                                            { id: "all",   label: "Todos" },
+                                            { id: "live",  label: "󰕧 Live" },
+                                            { id: "image", label: "Imagens" }
+                                        ]
+
+                                        delegate: Rectangle {
+                                            id: fPill
+                                            required property var modelData
+                                            readonly property bool isSel: root.wallpaperFilter === modelData.id
+
+                                            implicitWidth: fLbl.implicitWidth + 16
+                                            implicitHeight: 30
+                                            radius: 9
+                                            color: isSel
+                                                ? Theme.surfaceHi
+                                                : (fMouse.containsMouse ? Theme.surface : "transparent")
+                                            border.color: isSel ? Theme.blue : Theme.border
+                                            border.width: 1
+
+                                            Text {
+                                                id: fLbl
+                                                anchors.centerIn: parent
+                                                text: fPill.modelData.label
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 11
+                                                font.bold: isSel
+                                                color: isSel ? Theme.blue : Theme.fgMuted
+                                            }
+
+                                            MouseArea {
+                                                id: fMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: root.wallpaperFilter = fPill.modelData.id
+                                            }
+                                        }
+                                    }
+
                                     Item { Layout.fillWidth: true }
 
                                     Text {
-                                        text: root.wallpaperList.length + " imagens"
+                                        text: root.filteredWallpapers.length + (root.filteredWallpapers.length === 1 ? " item" : " itens")
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 11
                                         color: Theme.fgDim
@@ -1185,15 +1371,19 @@ Scope {
                                     rowSpacing: 8
 
                                     Repeater {
-                                        model: root.wallpaperList
+                                        model: root.filteredWallpapers
 
                                         delegate: Rectangle {
                                             id: thumb
-                                            required property string modelData
-                                            readonly property bool isCurrent: Config.wallpaperPath === modelData
+                                            required property var modelData
+                                            readonly property string itemPath: modelData.path || ""
+                                            readonly property string itemThumb: modelData.thumb || itemPath
+                                            readonly property bool itemIsLive: Boolean(modelData.live)
+                                            readonly property string itemKind: modelData.kind || "image"
+                                            readonly property bool isCurrent: Config.wallpaperPath === itemPath
 
                                             Layout.fillWidth: true
-                                            implicitHeight: 92
+                                            implicitHeight: 96
                                             radius: 10
                                             color: Theme.bgDark
                                             border.color: isCurrent
@@ -1205,11 +1395,37 @@ Scope {
                                             Image {
                                                 anchors.fill: parent
                                                 anchors.margins: thumb.isCurrent ? 2 : 1
-                                                source: "file://" + thumb.modelData
-                                                sourceSize.width: 240
+                                                source: Config.toFileUrl(thumb.itemThumb)
+                                                sourceSize.width: 260
                                                 fillMode: Image.PreserveAspectCrop
                                                 asynchronous: true
                                                 smooth: true
+                                            }
+
+                                            // LIVE / GIF badge on animated thumbnails
+                                            Rectangle {
+                                                visible: thumb.itemIsLive
+                                                anchors {
+                                                    top: parent.top
+                                                    left: parent.left
+                                                    margins: 6
+                                                }
+                                                implicitWidth: thumbBadgeTxt.implicitWidth + 10
+                                                implicitHeight: 18
+                                                radius: 6
+                                                color: "#cc16161e"
+                                                border.color: Theme.cyan
+                                                border.width: 1
+
+                                                Text {
+                                                    id: thumbBadgeTxt
+                                                    anchors.centerIn: parent
+                                                    text: thumb.itemKind === "gif" ? "GIF" : "󰕧 LIVE"
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 9
+                                                    font.bold: true
+                                                    color: Theme.cyan
+                                                }
                                             }
 
                                             Rectangle {
@@ -1250,7 +1466,7 @@ Scope {
                                                         leftMargin: 6
                                                         rightMargin: 6
                                                     }
-                                                    text: root.fileNameOf(thumb.modelData)
+                                                    text: root.fileNameOf(thumb.itemPath)
                                                     font.family: Theme.fontFamily
                                                     font.pixelSize: 9
                                                     color: "#e6e6f0"
@@ -1263,14 +1479,14 @@ Scope {
                                                 anchors.fill: parent
                                                 hoverEnabled: true
                                                 cursorShape: Qt.PointingHandCursor
-                                                onClicked: root.applyWallpaper(thumb.modelData)
+                                                onClicked: root.applyWallpaper(thumb.itemPath)
                                             }
                                         }
                                     }
                                 }
                             }
 
-                            // === TAB: BARRA (end-4 / Caelestia) ===
+                            // === TAB: BARRA ===
                             ColumnLayout {
                                 visible: root.currentTab.id === "bar"
                                 Layout.fillWidth: true

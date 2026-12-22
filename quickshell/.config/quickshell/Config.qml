@@ -9,13 +9,52 @@ Scope {
 
     readonly property string stateDir: Quickshell.env("HOME") + "/.local/state/dotfiles-theme"
     readonly property string settingsPath: stateDir + "/settings.json"
+    readonly property string posterScript: Quickshell.env("HOME") + "/.config/quickshell/scripts/wallpaper-scan.py"
 
     property bool ready: false
 
-    // --- Wallpaper ---
+    // --- Wallpaper (Static + Live Video / GIF) ---
     property string wallpaperPath: Quickshell.env("HOME") + "/.local/share/wallpapers/macos-catalina.jpg"
+    property string wallpaperPosterPath: ""
     property bool autoThemeFromWallpaper: false
     property string wallpaperScheme: "tonal"   // "tonal" | "vibrant" | "neutral"
+    property bool liveWallpaperPaused: false
+    property bool liveWallpaperPauseFullscreen: true
+    property bool liveWallpaperMuted: true
+    property real liveWallpaperVolume: 0.35
+
+    function isVideoWallpaper(path) {
+        return /\.(mp4|webm|mkv|mov|m4v)$/i.test(path || "");
+    }
+
+    function isGifWallpaper(path) {
+        return /\.gif$/i.test(path || "");
+    }
+
+    function isLiveWallpaper(path) {
+        return isVideoWallpaper(path) || isGifWallpaper(path);
+    }
+
+    function toFileUrl(path) {
+        if (!path || path.length === 0) return "";
+        return "file://" + path.split("/").map(encodeURIComponent).join("/");
+    }
+
+    function refreshWallpaperPoster() {
+        if (!wallpaperPath || wallpaperPath.length === 0) {
+            wallpaperPosterPath = "";
+            return;
+        }
+        if (!isVideoWallpaper(wallpaperPath)) {
+            wallpaperPosterPath = wallpaperPath;
+            return;
+        }
+        posterProc.command = ["python3", posterScript, "--poster", wallpaperPath];
+        posterProc.running = false;
+        posterProc.running = true;
+    }
+
+    onWallpaperPathChanged: refreshWallpaperPoster()
 
     // --- Bar settings (3 selectable variants) ---
     property string barVariant: "floating"     // "floating" | "unified" | "vertical"
@@ -62,6 +101,10 @@ Scope {
         if (typeof obj.wallpaperPath === "string") wallpaperPath = obj.wallpaperPath;
         if (typeof obj.autoThemeFromWallpaper === "boolean") autoThemeFromWallpaper = obj.autoThemeFromWallpaper;
         if (typeof obj.wallpaperScheme === "string") wallpaperScheme = obj.wallpaperScheme;
+        if (typeof obj.liveWallpaperPaused === "boolean") liveWallpaperPaused = obj.liveWallpaperPaused;
+        if (typeof obj.liveWallpaperPauseFullscreen === "boolean") liveWallpaperPauseFullscreen = obj.liveWallpaperPauseFullscreen;
+        if (typeof obj.liveWallpaperMuted === "boolean") liveWallpaperMuted = obj.liveWallpaperMuted;
+        if (typeof obj.liveWallpaperVolume === "number") liveWallpaperVolume = Math.max(0.05, Math.min(1.0, obj.liveWallpaperVolume));
 
         if (typeof obj.barVariant === "string" && (obj.barVariant === "floating" || obj.barVariant === "unified" || obj.barVariant === "vertical")) {
             barVariant = obj.barVariant;
@@ -109,6 +152,10 @@ Scope {
             wallpaperPath: wallpaperPath,
             autoThemeFromWallpaper: autoThemeFromWallpaper,
             wallpaperScheme: wallpaperScheme,
+            liveWallpaperPaused: liveWallpaperPaused,
+            liveWallpaperPauseFullscreen: liveWallpaperPauseFullscreen,
+            liveWallpaperMuted: liveWallpaperMuted,
+            liveWallpaperVolume: Number(liveWallpaperVolume.toFixed(2)),
             barVariant: barVariant,
             barFloating: barFloating,
             barHeight: barHeight,
@@ -242,7 +289,11 @@ Scope {
             idleEnabled: true,
             idleLockMinutes: 5,
             idleDpmsMinutes: 10,
-            idleSuspendMinutes: 30
+            idleSuspendMinutes: 30,
+            liveWallpaperPaused: false,
+            liveWallpaperPauseFullscreen: true,
+            liveWallpaperMuted: true,
+            liveWallpaperVolume: 0.35
         });
         setPowerProfile("balanced");
     }
@@ -324,5 +375,20 @@ Scope {
         running: false
     }
 
-    Component.onCompleted: loadFromDisk()
+    Process {
+        id: posterProc
+        running: false
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const resolved = text.trim();
+                root.wallpaperPosterPath = resolved;
+            }
+        }
+    }
+
+    Component.onCompleted: {
+        loadFromDisk();
+        refreshWallpaperPoster();
+    }
 }
