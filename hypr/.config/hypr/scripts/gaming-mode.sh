@@ -104,11 +104,17 @@ fi
 
 notify "Gaming Mode" "Iniciando em ${MONITOR} (${WIDTH}x${HEIGHT}@${REFRESH}Hz)..."
 
+# Use Goverlay's MangoHud config (includes Shift_L+F1 toggle_hud) in mangoapp
+if [[ -f "$HOME/.config/MangoHud/MangoHud.conf" ]]; then
+    export MANGOHUD_CONFIGFILE="$HOME/.config/MangoHud/MangoHud.conf"
+fi
+
 # Pin the gamescope window to the gaming workspace and start Steam Gamepad UI
 # -e: Steam integration
 # -f: fullscreen inside Hyprland
 # --force-windows-fullscreen: prevent tiling/sizing quirks for nested games & launchers
 # --adaptive-sync: allow VRR when supported
+# --mangoapp: enable MangoHud performance overlay integrated with gamescope/Steam UI
 exec gamescope \
     -W "$WIDTH" -H "$HEIGHT" \
     -w "$WIDTH" -h "$HEIGHT" \
@@ -116,4 +122,5 @@ exec gamescope \
     -f -e \
     --force-windows-fullscreen \
     --adaptive-sync \
+    --mangoapp \
     -- steam -gamepadui

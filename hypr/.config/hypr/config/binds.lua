@@ -66,6 +66,7 @@ hl.bind(mainMod .. " + E",      hl.dsp.exec_cmd(launchPrefix .. FILE_MANAGER))
 hl.bind(mainMod .. " + W",      hl.dsp.exec_cmd(launchPrefix .. BROWSER))
 hl.bind(mainMod .. " + G",         hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/gaming-mode.sh"))
 hl.bind(mainMod .. " + SHIFT + G", hl.dsp.focus({ workspace = "name:gaming" }))
+hl.bind("SHIFT + F1",              hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/toggle-mangohud.sh"))
 
 ---------------------------
 ---- HARDWARE CONTROLS ----
